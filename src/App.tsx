@@ -6,6 +6,7 @@ import Layout from './components/Layout';
 import { ErrorBoundary } from './components/ErrorBoundary';
 import { OfflineIndicator } from './components/OfflineIndicator';
 import { ToastHost } from './components/Toast';
+import { UpdateNotice } from './components/UpdateNotice';
 import { DialogHost } from './components/Dialog';
 import { useIsDesktop } from './hooks/useMediaQuery';
 import { Splash } from './components/Splash';
@@ -168,6 +169,7 @@ function App() {
       {splash && <Splash onDone={endSplash} />}
       <OfflineIndicator />
       <ToastHost />
+      <UpdateNotice />
       <DialogHost />
       {/* Vercel serves its script only on deployments */}
       {!['localhost', '127.0.0.1'].includes(window.location.hostname) && <SpeedInsights />}

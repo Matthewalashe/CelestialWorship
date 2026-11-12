@@ -1,6 +1,7 @@
 import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import { usePageTitle } from '../hooks/usePageTitle';
+import { applyUpdate, checkForUpdate } from '../lib/appUpdate';
 import { tr } from '../i18n';
 
 export default function NotFound() {
@@ -9,12 +10,8 @@ export default function NotFound() {
   // The saved copy of the app may simply be older than the page: fetch the new one and try once more
   useEffect(() => {
     const key = `cw-404-retry:${window.location.pathname}`;
-    const sw = navigator.serviceWorker;
-    try { if (!sw || sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch { return; }
-    const reload = () => window.location.reload();
-    sw.addEventListener('controllerchange', reload);
-    void sw.getRegistration().then(r => r?.update()).catch(() => {});
-    return () => sw.removeEventListener('controllerchange', reload);
+    try { if (sessionStorage.getItem(key)) return; sessionStorage.setItem(key, '1'); } catch { return; }
+    void checkForUpdate().then(found => { if (found) applyUpdate(true); }).catch(() => {});
   }, []);
 
   return (

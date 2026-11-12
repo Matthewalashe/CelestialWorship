@@ -23,21 +23,28 @@ function minifyData(files: string[]): Plugin {
   };
 }
 
+/** When this copy was built, e.g. 2026.11.11-1432: shown in Settings, so anyone can tell which version they have */
+const BUILD = new Date().toISOString().slice(0, 16).replace(/-/g, '.').replace('T', '-').replace(':', '');
+
 export default defineConfig({
+  define: { __BUILD__: JSON.stringify(BUILD) },
   plugins: [
     react(),
     tailwindcss(),
     minifyData(['data/hymns.json', 'data/services.json', 'data/lessons.json', 'data/constitution.json', 'data/devotion.json']),
     VitePWA({
       registerType: 'autoUpdate',
+      // The app registers the worker itself, and decides when a new version takes over (src/lib/appUpdate.ts)
+      injectRegister: false,
       // The file pattern below already takes the icons and the logo; listing them again sent them twice
       includeManifestIcons: false,
       workbox: {
-        skipWaiting: true,
+        // A new version waits until a page asks for it, so a live broadcast never loses the files it runs on (public/sw-update.js)
+        skipWaiting: false,
         clientsClaim: true,
         cleanupOutdatedCaches: true,
         // Push notification handlers (see public/push-handler.js)
-        importScripts: ['/push-handler.js'],
+        importScripts: ['/push-handler.js', '/sw-update.js'],
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff2}'],
         // Bible books (~13 MB) and story pages are cached as they are read, not at install time
         // The sharing image and the map games' data aren't needed to start the app

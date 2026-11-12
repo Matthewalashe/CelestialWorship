@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { Moon, Bell, Type, Download } from 'lucide-react';
+import { Moon, Bell, Type, Download, RefreshCw } from 'lucide-react';
 import { useTheme } from '../hooks/useTheme';
 import { useNotifications } from '../hooks/useNotifications';
 import { usePWAInstall } from '../hooks/usePWAInstall';
 import { ReaderSettingsSheet } from './Reader';
 import { HourlyPrayerSettings } from './HourlyPrayerSettings';
+import { BUILD, applyUpdate, checkForUpdate } from '../lib/appUpdate';
+import { showToast } from './Toast';
 import { tr } from '../i18n';
 
 /** One place for how the app looks and when it reminds you */
@@ -13,6 +15,14 @@ export function AppSettings() {
   const notif = useNotifications();
   const { canPrompt, isInstalled, isIOS, install } = usePWAInstall();
   const [reading, setReading] = useState(false);
+  const [checking, setChecking] = useState(false);
+  const lookForUpdate = async () => {
+    setChecking(true);
+    try {
+      if (await checkForUpdate()) applyUpdate(true);
+      else showToast(tr('You have the latest version'));
+    } catch { showToast(tr('Could not check. Are you online?')); } finally { setChecking(false); }
+  };
 
   const row = 'flex items-center gap-3 py-2.5';
   const text = { color: 'var(--color-text-primary)' };
@@ -67,6 +77,12 @@ export function AppSettings() {
           </span>
         </button>
       )}
+
+      <div className={row}>
+        <RefreshCw size={18} style={muted} className={checking ? 'animate-spin' : undefined} />
+        <span className="flex-1 text-sm" style={text}>{tr('Version')} <span data-testid="app-version">{BUILD}</span></span>
+        <button onClick={() => void lookForUpdate()} disabled={checking} className="text-xs font-semibold underline disabled:opacity-60" style={{ color: 'var(--color-accent-brand)' }}>{checking ? tr('Checking…') : tr('Check for updates')}</button>
+      </div>
 
       {reading && <ReaderSettingsSheet onClose={() => setReading(false)} />}
     </section>

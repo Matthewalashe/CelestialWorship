@@ -11,12 +11,14 @@ import './index.css'
 import { reportError, startSession, useScreenViews } from './hooks/useAnalytics'
 import { useLanguageVersion } from './i18n'
 import { settleHome } from './lib/moveHome'
+import { startAppUpdates } from './lib/appUpdate'
 // Catches the browser's one-time install offer before any screen asks for it
 import './hooks/usePWAInstall'
 
 window.addEventListener('error', e => reportError(e.error ?? e.message, 'window'))
 window.addEventListener('unhandledrejection', e => reportError(e.reason, 'promise'))
 startSession()
+startAppUpdates()
 
 /** Counts every screen, onboarding and the operator screens too (outside App, so a change of language is not a new view) */
 function ScreenViews() {

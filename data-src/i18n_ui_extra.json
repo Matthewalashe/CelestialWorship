@@ -2938,5 +2938,29 @@
 "This network would not connect. Put the phone on the same Wi-Fi as the computer and try again.": [
 "Nẹ́tíwọ́ọ̀kì yìí kò so pọ̀. Fi fóònù sórí Wi-Fi kan náà pẹ̀lú kọ̀ǹpútà, kí o sì tún gbìyànjú.",
 "Ce réseau n’a pas pu se connecter. Mettez le téléphone sur le même Wi-Fi que l’ordinateur et réessayez."
+],
+"A new version is ready": [
+"Ẹ̀yà tuntun ti ṣetán",
+"Une nouvelle version est prête"
+],
+"Version": [
+"Ẹ̀yà",
+"Version"
+],
+"Check for updates": [
+"Ṣàyẹ̀wò fún ẹ̀yà tuntun",
+"Rechercher les mises à jour"
+],
+"Checking…": [
+"Ó ń ṣàyẹ̀wò…",
+"Vérification…"
+],
+"You have the latest version": [
+"O ní ẹ̀yà tuntun jù lọ",
+"Vous avez la dernière version"
+],
+"Could not check. Are you online?": [
+"A kò lè ṣàyẹ̀wò. Ṣé o wà lórí ìntánẹ́ẹ̀tì?",
+"Vérification impossible. Êtes-vous en ligne ?"
 ]
 }
