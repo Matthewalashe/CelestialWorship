@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Share2, Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronUp } from 'lucide-react';
+import { Share2, Bookmark, BookmarkCheck, BookOpen, ChevronDown, ChevronUp, Image as ImageIcon } from 'lucide-react';
+import { SharePictureSheet } from './SharePicture';
 import { loadChapter, preferredBibleVersion } from '../hooks/useBible';
 import { useSavedPassages } from '../hooks/useNotes';
 import { getBibleVersion } from '../data/bibleVersions';
@@ -20,6 +21,7 @@ export function VerseOfTheDay({ verse }: { verse: DailyVerse }) {
   const [chapter, setChapter] = useState<Record<string, string> | null>(null);
   const [around, setAround] = useState(false);
   const [saved, setSaved] = useState(false);
+  const [picture, setPicture] = useState(false);
   const { savePassage } = useSavedPassages();
 
   useEffect(() => {
@@ -45,6 +47,8 @@ export function VerseOfTheDay({ verse }: { verse: DailyVerse }) {
         .filter(([n]) => n >= ref.verseStart - 3 && n <= ref.verseEnd + 3).sort((a, b) => a[0] - b[0])
     : [];
   const chapterPath = `${verse.path.split('?')[0]}?lang=${versionId}&v=${ref?.verseStart ?? 1}`;
+
+  const pictureContent = useMemo(() => ({ kicker: tr('Verse of the day'), blocks: [{ lines: [text] }], reference: `${place} (${version.abbreviation})` }), [text, place, version.abbreviation]);
 
   const share = async () => {
     const body = `“${text}” ${place} (${version.abbreviation})`;
@@ -106,8 +110,10 @@ export function VerseOfTheDay({ verse }: { verse: DailyVerse }) {
         <button onClick={save} disabled={!ref} className={action} aria-pressed={saved} aria-label={saved ? tr('Saved') : tr('Save')} style={{ color: saved ? 'var(--color-success)' : 'var(--color-text-muted)' }}>
           {saved ? <BookmarkCheck size={16} aria-hidden /> : <Bookmark size={16} aria-hidden />}
         </button>
+        <button onClick={() => setPicture(true)} className={action} aria-label={tr('Share as picture')} title={tr('Share as picture')} style={{ color: 'var(--color-text-muted)' }}><ImageIcon size={16} aria-hidden /></button>
         <button onClick={share} className={action} aria-label={tr('Share')} style={{ color: 'var(--color-text-muted)' }}><Share2 size={16} aria-hidden /></button>
       </div>
+      {picture && <SharePictureSheet content={pictureContent} name={place} link={`https://celestialworship.online${chapterPath}`} kind="verse_of_the_day" onClose={() => setPicture(false)} />}
     </section>
   );
 }

@@ -18,7 +18,8 @@ import { useWakeLock } from '../hooks/useWakeLock';
 import { recordChapterOpened, recordChapterCompleted, useReadingProgress } from '../hooks/useProgress';
 import { HIGHLIGHT_COLORS, type HighlightColor, type Note } from '../types/notes';
 import { showToast } from '../components/Toast';
-import { shareCard } from '../utils/shareCard';
+import { SharePictureSheet } from '../components/SharePicture';
+import type { PictureContent } from '../utils/shareCard';
 import { contentDefaults, tr } from '../i18n';
 
 const VERSION_KEY = 'cw-bible-version';
@@ -289,13 +290,11 @@ export default function BibleChapter() {
     clearSelection();
   };
 
-  const shareImage = async () => {
-    try {
-      const result = await shareCard({ text: selectedText, reference, footer: version.abbreviation });
-      if (result === 'downloaded') showToast(tr('Image saved'));
-    } catch {
-      showToast(tr('Couldn\'t create the image'));
-    }
+  // The chosen verses as a picture: kept while the sheet is open, so clearing the selection does not empty it
+  const [picture, setPicture] = useState<{ content: PictureContent; name: string; link: string } | null>(null);
+  const shareImage = () => {
+    if (!selectedText) return;
+    setPicture({ content: { blocks: [{ lines: [selectedText] }], reference: `${reference} (${version.abbreviation})` }, name: reference, link: shareUrl() });
     clearSelection();
   };
 
@@ -566,7 +565,7 @@ export default function BibleChapter() {
                   { label: 'Note', icon: <StickyNote size={18} />, onClick: addNote },
                   { label: 'Copy', icon: <Copy size={18} />, onClick: copySelection },
                   { label: 'Share', icon: <Share2 size={18} />, onClick: shareSelection },
-                  { label: 'Image', icon: <ImageIcon size={18} />, onClick: shareImage },
+                  { label: 'Picture', icon: <ImageIcon size={18} />, onClick: shareImage },
                   { label: 'Display', icon: <Tv size={18} />, onClick: sendToDisplay },
                 ].map(a => (
                   <button key={a.label} onClick={a.onClick} className="flex flex-col items-center gap-1 py-1.5 rounded-lg text-[10px] font-semibold"
@@ -579,6 +578,7 @@ export default function BibleChapter() {
           </div>
         </div>
       )}
+      {picture && <SharePictureSheet content={picture.content} name={picture.name} link={picture.link} kind="verse" onClose={() => setPicture(null)} />}
     </div>
   );
 }

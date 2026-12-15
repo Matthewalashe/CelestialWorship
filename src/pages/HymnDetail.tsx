@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo } from 'react';
 import { useParams, useNavigate, Link } from 'react-router-dom';
 import { useHymn } from '../hooks/useHymns';
 import { useDisplayController } from '../hooks/useLiveDisplay';
@@ -13,12 +13,38 @@ import { useFavoriteHymns, recordHymnView } from '../hooks/useFavorites';
 import { displayTitle, stanzaLabel, type HymnLanguage } from '../utils/hymnText';
 import { showToast } from '../components/Toast';
 import { HymnTranslations } from '../components/HymnTranslations';
-import { Tv, Share2, Music2, Heart, ChevronLeft, ChevronRight, AlertTriangle } from 'lucide-react';
+import { SharePictureSheet, PictureChips } from '../components/SharePicture';
+import { Tv, Share2, Music2, Heart, ChevronLeft, ChevronRight, AlertTriangle, Image as ImageIcon } from 'lucide-react';
 import { contentDefaults, tr } from '../i18n';
 
 type LyricsView = 'yo' | 'both' | 'en';
 
 const VIEW_KEY = 'cw-hymn-view';
+
+/** A stanza of a hymn as a picture, in Yorùbá, English or both */
+function HymnPicture({ hymn, view, onClose }: { hymn: Hymn; view: LyricsView; onClose: () => void }) {
+  const [stanza, setStanza] = useState(0);
+  const [lang, setLang] = useState<LyricsView>(view);
+  const verse = hymn.verses[stanza];
+  const content = useMemo(() => {
+    if (!verse) return null;
+    const yo = verse.yorubaLines.filter(Boolean), en = verse.englishLines.filter(Boolean);
+    const blocks = lang === 'yo' ? [{ lines: yo.length ? yo : en }] : lang === 'en' ? [{ lines: en.length ? en : yo }] : [{ lines: yo }, { lines: en, soft: true }].filter(b => b.lines.length);
+    return {
+      kicker: `${tr('CCC Hymn')} ${hymn.number}`,
+      title: displayTitle(hymn, lang === 'en' ? 'en' : 'yo'),
+      blocks,
+      reference: stanzaLabel(verse, lang === 'en' ? 'en' : 'yo'),
+    };
+  }, [hymn, verse, lang]);
+  const controls = (
+    <div className="space-y-2">
+      {hymn.verses.length > 1 && <PictureChips label="Stanza" value={String(stanza)} onChange={v => setStanza(Number(v))} options={hymn.verses.map((v, i) => [String(i), stanzaLabel(v, lang === 'yo' ? 'yo' : 'en')])} />}
+      <PictureChips label="Language" value={lang} onChange={setLang} options={[['yo', 'Yorùbá'], ['both', tr('Both')], ['en', 'English']]} />
+    </div>
+  );
+  return <SharePictureSheet content={content} name={`${tr('CCC Hymn')} ${hymn.number}`} link={`https://celestialworship.online/hymns/${hymn.number}`} kind="hymn" controls={controls} onClose={onClose} />;
+}
 
 function readStored<T extends string | number>(key: string, fallback: T, valid: (v: string) => boolean): T {
   try {
@@ -154,6 +180,7 @@ export default function HymnDetail() {
   const [view, setViewState] = useState<LyricsView>(() =>
     readStored<LyricsView>(VIEW_KEY, contentDefaults().hymnView, v => v === 'yo' || v === 'en' || v === 'both'));
   const [showSolfa, setShowSolfa] = useState(false);
+  const [picture, setPicture] = useState(false);
 
   const setView = (v: LyricsView) => { setViewState(v); store(VIEW_KEY, v); };
 
@@ -396,6 +423,14 @@ export default function HymnDetail() {
           >
             <Share2 size={16} />{' '}{tr('Share')}</button>
           <button
+            onClick={() => setPicture(true)}
+            aria-label={tr('Share as picture')}
+            title={tr('Share as picture')}
+            className="h-10 px-3 rounded-xl text-sm font-semibold inline-flex items-center gap-1.5"
+            style={{ backgroundColor: 'var(--color-bg-card)', color: 'var(--color-text-primary)' }}
+          >
+            <ImageIcon size={16} /> <span className="hidden sm:inline">{tr('Picture')}</span></button>
+          <button
             onClick={() => goTo(nextNumber)}
             disabled={nextNumber === null}
             className="h-10 px-3 rounded-xl text-sm font-semibold inline-flex items-center gap-1 disabled:opacity-30"
@@ -405,6 +440,7 @@ export default function HymnDetail() {
           </button>
         </div>
       </div>
+      {picture && <HymnPicture hymn={hymn} view={view} onClose={() => setPicture(false)} />}
     </div>
   );
 }
