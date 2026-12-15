@@ -1,41 +1,24 @@
-# CelestialWorship — Celestial Church of Christ Digital Worship Companion
+# CelestialWorship: Celestial Church of Christ Hymnal, Bible, Order of Service and devotion
 # https://celestialworship.online
 
 User-agent: *
 Allow: /
-Allow: /bible/
-Allow: /hymns/
-Allow: /services/
-Allow: /lessons/
-Allow: /devotion/
-Allow: /constitution/
-Allow: /stories/
-Allow: /articles/
-Allow: /live/
-Disallow: /studio
-Disallow: /parish-admin
 Disallow: /profile
+Disallow: /parish-admin
+Disallow: /moderate
+Disallow: /admin
 Disallow: /control
 Disallow: /display
-Disallow: /suggestions
+Disallow: /go-live
+Disallow: /join-studio/
 Disallow: /notes
-Crawl-delay: 1
-
-# Google
-User-agent: Googlebot
-Allow: /
-Disallow: /control
-Disallow: /display
 Disallow: /suggestions
-Disallow: /notes
-
-# Bing
-User-agent: Bingbot
-Allow: /
-Disallow: /control
-Disallow: /display
-Disallow: /suggestions
-Disallow: /notes
-Crawl-delay: 2
+Disallow: /signin
+Disallow: /welcome
+Disallow: /space
+Disallow: /join/
+Disallow: /roster/
+Disallow: /shared/
+Disallow: /api/
 
 Sitemap: https://celestialworship.online/sitemap.xml

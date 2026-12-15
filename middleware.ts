@@ -1,53 +1,81 @@
 /**
- * Sharing previews and SEO for a single-page app (Vercel Routing Middleware, runs at the edge).
+ * Search engines and sharing previews for a single-page app (Vercel Routing Middleware, runs at the edge).
  *
- * WhatsApp, Facebook, X, Telegram and search engines read a page's <head> without running the app.
- * For pages that have their own title — an article, a broadcast, a hymn, a story, a parish, a Bible
- * chapter, a service — this puts the right title, description, picture and structured data into
- * index.html before it is sent. Everything else gets the default head.
+ * WhatsApp, Facebook, X, Telegram, Bing and AI crawlers read a page without running the app, and Google ranks
+ * best what is in the page as sent. So for every public page this puts into index.html, before it is sent:
+ * the right title, description, picture and structured data, and the page's own words (a hymn's lyrics,
+ * a Bible chapter, a service's steps, a parish's address) with links onward. The app then draws over them.
  */
 
 export const config = {
   matcher: [
-    '/articles/:id', '/live/:id', '/hymns/:number', '/stories/bs-:n', '/stories/cl-:rest',
-    '/directory/:id', '/bible/:book/:chapter', '/services/:id', '/lessons/:date', '/people/:id',
-    '/library', '/structure', '/directory', '/install',
+    '/articles/:id', '/live/:id', '/hymns/:number', '/stories/:id', '/directory/:id', '/bible/:book/:chapter',
+    '/services/:id', '/lessons/:date', '/people/:id',
+    '/library', '/structure', '/directory', '/install', '/today', '/lessons',
     '/stories', '/learn', '/quiz', '/maps', '/events', '/live', '/articles', '/our-church', '/constitution', '/hymns', '/bible', '/services', '/devotion',
   ],
 };
 
 const SITE = 'CelestialWorship';
+const CHURCH = 'Celestial Church of Christ';
 // Printable ASCII only: a pasted value can carry an invisible byte-order mark
 const clean = (v: string | undefined) => v?.replace(/[^\x21-\x7E]/g, '') || undefined;
-const SUPABASE_URL = clean(process.env.VITE_SUPABASE_URL) || 'https://cwguzsvmghowmnfkovyx.supabase.co';
-const SUPABASE_ANON = clean(process.env.VITE_SUPABASE_ANON_KEY)
+const env = typeof process !== 'undefined' ? process.env : {};
+const SUPABASE_URL = clean(env.VITE_SUPABASE_URL) || 'https://cwguzsvmghowmnfkovyx.supabase.co';
+const SUPABASE_ANON = clean(env.VITE_SUPABASE_ANON_KEY)
   || 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImN3Z3V6c3ZtZ2hvd21uZmtvdnl4Iiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODY2MzAzNTUsImV4cCI6MjEwMjIwNjM1NX0.dgRxebcfnTK7-IHwE2Zqwh09OE4DoEZnLbRxDr7fswg';
 
-interface Meta { title: string; description: string; image?: string; kind?: string; type?: string; jsonLd?: object }
+export interface Meta {
+  title: string;
+  description: string;
+  image?: string;
+  kind?: string;
+  type?: string;
+  jsonLd?: object[];
+  /** Where the page sits, for the breadcrumb: [name, path] from the top */
+  trail?: [string, string][];
+  /** The page's own words, as plain HTML, shown until the app draws over them */
+  body?: string;
+}
+
+export const esc = (s: string) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const clip = (s: string, n = 160) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
+const plain = (md: string) => md.replace(/[#>*_`[\]()!-]+/g, ' ').replace(/\s+/g, ' ').trim();
+const titleCase = (s: string) => s.replace(/(^|\s)\S/g, c => c.toUpperCase()).replace(/\b(Of|The|And)\b/g, w => (w === 'The' ? w : w.toLowerCase()));
+/** A first line as a title: no trailing commas or "Amin" */
+const asTitle = (line = '') => line.replace(/\s*(amin|amen)\.?$/i, '').replace(/[\s,;:.!]+$/, '').trim();
+const link = (path: string, text: string) => `<a href="${esc(path)}">${esc(text)}</a>`;
+const list = (items: string[]) => (items.length ? `<ul>${items.map(i => `<li>${i}</li>`).join('')}</ul>` : '');
+
+const MAIN_LINKS: [string, string][] = [
+  ['/hymns', 'CCC Hymnal'], ['/bible', 'Holy Bible'], ['/services', 'Order of Service'], ['/devotion', 'Daily devotion'],
+  ['/lessons', 'Bible lessons'], ['/stories', 'Bible stories for children'], ['/our-church', 'Our Church'],
+  ['/structure', 'Ranks and symbols'], ['/constitution', 'The Constitution'], ['/directory', 'Parishes'],
+  ['/live', 'Online Church'], ['/install', 'Get the app'],
+];
+const nav = () => `<nav aria-label="${SITE}">${list(MAIN_LINKS.map(([p, t]) => link(p, t)))}</nav>`;
 
 const STATIC: Record<string, Meta> = {
-  '/stories': { title: 'Bible stories for children', description: '136 Bible stories for children, with pictures and questions — from the Creation to the early Church.', kind: 'Stories' },
-  '/learn': { title: 'Learn', description: 'Bible stories for children, lessons, articles by shepherds, the history and Constitution of the Celestial Church of Christ, quizzes and Bible maps.', kind: 'Learn' },
+  '/today': { title: 'Today', description: `Today's services, the verse of the day and the Bible readings of the ${CHURCH}.`, kind: 'Today' },
+  '/lessons': { title: 'Bible lessons', description: `The weekly Bible readings of the ${CHURCH}, with the lessons for every day of the year.`, kind: 'Bible lessons' },
+  '/stories': { title: 'Bible stories for children', description: '136 Bible stories for children, with pictures and questions, from the Creation to the early Church.', kind: 'Stories' },
+  '/learn': { title: 'Learn', description: `Bible stories for children, lessons, articles by shepherds, the history and Constitution of the ${CHURCH}, quizzes and Bible maps.`, kind: 'Learn' },
   '/quiz': { title: 'Quizzes', description: 'Bible, hymn, doctrine and Constitution quizzes with a daily challenge.', kind: 'Quiz' },
   '/maps': { title: 'Bible map games', description: 'Walk where Jesus and Paul walked: Bible places on old and modern maps, and their names today.', kind: 'Maps' },
-  '/events': { title: 'Church calendar', description: 'Observances of the Celestial Church of Christ and parish events — Imeko, Harvest, Holy Week and more.', kind: 'Events' },
-  '/live': { title: 'Live services', description: 'Watch services and ministrations streaming live from Celestial parishes and shepherds.', kind: 'Live' },
-  '/articles': { title: 'Articles', description: 'Teaching, Bible commentaries and devotionals by shepherds of the Celestial Church of Christ.', kind: 'Articles' },
-  '/our-church': { title: 'Our Church', description: 'The history, beliefs and practice of the Celestial Church of Christ.', kind: 'Our Church' },
-  '/constitution': { title: 'The Constitution', description: 'How the Celestial Church of Christ is founded, led and organised.', kind: 'Constitution' },
-  '/hymns': { title: 'CCC Hymnal', description: '457 Celestial Church of Christ hymns in Yorùbá and English, with sol-fa.', kind: 'Hymnal' },
-  '/bible': { title: 'Holy Bible', description: 'The King James Bible in English and the Bible in Yorùbá, with highlights, notes and reading plans.', kind: 'Bible' },
-  '/services': { title: 'Order of Service', description: 'The liturgy of the Celestial Church of Christ, step by step, with hymns and readings.', kind: 'Service' },
+  '/events': { title: 'Church calendar', description: `Observances of the ${CHURCH} and parish events: Imeko, Harvest, Holy Week and more.`, kind: 'Events' },
+  '/live': { title: 'Online Church', description: 'Watch services and ministrations streaming live from Celestial parishes and shepherds.', kind: 'Live' },
+  '/articles': { title: 'Articles', description: `Teaching, Bible commentaries and devotionals by shepherds of the ${CHURCH}.`, kind: 'Articles' },
+  '/our-church': { title: 'Our Church', description: `The history, beliefs and practice of the ${CHURCH}, founded in 1947 in Porto-Novo.`, kind: 'Our Church' },
+  '/constitution': { title: 'The Constitution', description: `How the ${CHURCH} is founded, led and organised.`, kind: 'Constitution' },
+  '/hymns': { title: 'CCC Hymnal: 457 hymns in Yorùbá and English', description: `All 457 hymns of the ${CHURCH} in Yorùbá and English, with sol-fa, searchable by number or words.`, kind: 'Hymnal' },
+  '/bible': { title: 'Holy Bible in English, Yorùbá and French', description: 'The King James Bible in English, the Bible in Yorùbá and in French, with highlights, notes and reading plans.', kind: 'Bible' },
+  '/services': { title: 'Order of Service', description: `The liturgy of the ${CHURCH}, step by step, with hymns and readings, for every service.`, kind: 'Service' },
   '/install': { title: 'Get the app for Android and iPhone', description: 'Install CelestialWorship free on Android or iPhone, straight from the browser: the CCC Hymnal, the Bible, the Order of Service and daily devotion, working offline.', kind: 'Get the app' },
-  '/library': { title: 'Library', description: 'Articles and commentaries by shepherds, books and resources for the Celestial Church of Christ.', kind: 'Library' },
-  '/structure': { title: 'Ranks, structure & symbols', description: 'The ranks and robes of the Celestial Church of Christ, how the Church is governed, and the meaning of its emblem, altar, candles and colours.', kind: 'Our Church' },
-  '/directory': { title: 'Parishes', description: 'Celestial Church of Christ parishes and ministries around the world, by continent, country and state, with addresses and shepherds.', kind: 'Parishes' },
+  '/library': { title: 'Library', description: `Articles and commentaries by shepherds, books and resources for the ${CHURCH}.`, kind: 'Library' },
+  '/structure': { title: 'Ranks, structure and symbols', description: `The ranks and robes of the ${CHURCH}, how the Church is governed, and the meaning of its emblem, altar, candles and colours.`, kind: 'Our Church' },
+  '/directory': { title: 'Celestial Church parishes near you', description: `${CHURCH} parishes and ministries around the world, by continent, country and state, with addresses and shepherds.`, kind: 'Parishes' },
   '/devotion': { title: 'Daily devotion', description: 'Pray the Order of Service at home, step by step, with readings and hymns.', kind: 'Devotion' },
 };
-
-const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-const clip = (s: string, n = 180) => (s.length > n ? `${s.slice(0, n - 1).trimEnd()}…` : s);
-const plain = (md: string) => md.replace(/[#>*_`[\]()!-]+/g, ' ').replace(/\s+/g, ' ').trim();
 
 async function rest(path: string): Promise<any[]> {
   try {
@@ -58,21 +86,54 @@ async function rest(path: string): Promise<any[]> {
   }
 }
 
-let hymnCache: any[] | null = null;
-async function hymns(origin: string) {
-  if (!hymnCache) {
-    try { const d = await (await fetch(`${origin}/data/hymns.json`)).json(); hymnCache = Array.isArray(d) ? d : d.hymns ?? []; }
-    catch { hymnCache = []; }
+/** The app's own data files, kept between requests */
+const cache = new Map<string, Promise<any>>();
+function data(origin: string, path: string): Promise<any> {
+  if (!cache.has(path)) {
+    const p = fetch(`${origin}/data/${path}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    cache.set(path, p);
+    void p.then(v => { if (v === null) cache.delete(path); });
   }
-  return hymnCache!;
+  return cache.get(path)!;
+}
+const hymnList = async (origin: string): Promise<any[]> => { const d = await data(origin, 'hymns.json'); return Array.isArray(d) ? d : d?.hymns ?? []; };
+const serviceList = async (origin: string): Promise<any[]> => { const d = await data(origin, 'services.json'); return Array.isArray(d) ? d : d?.services ?? []; };
+
+export function hymnNames(h: any): { yoruba: string; english: string } {
+  const v = h.verses?.[0] ?? {};
+  return {
+    yoruba: h.yoruba_title || asTitle(v.yoruba_lines?.[0]) || '',
+    english: h.english_title || asTitle(v.english_lines?.[0]) || '',
+  };
+}
+const bibleSlug = (name: string) => name.toLowerCase().replace(/\s+/g, '-');
+
+async function staticBody(origin: string, path: string, m: Meta): Promise<string> {
+  let more = '';
+  if (path === '/hymns') {
+    more = list((await hymnList(origin)).map(h => { const n = hymnNames(h); return link(`/hymns/${h.number}`, `Hymn ${h.number}: ${n.yoruba}${n.english ? ` (${n.english})` : ''}`); }));
+  } else if (path === '/services' || path === '/devotion') {
+    more = list((await serviceList(origin)).map(s => link(`/services/${s.id}`, `${s.displayName}${s.day ? `, ${s.day}` : ''}${s.time ? `, ${s.time}` : ''}`)));
+  } else if (path === '/bible') {
+    const books = (await data(origin, 'bible/books.json')) ?? [];
+    more = list(books.map((b: any) => link(`/bible/${bibleSlug(b.name)}/1`, b.name)));
+  } else if (path === '/stories') {
+    const idx = await data(origin, 'stories/index.json');
+    more = list((idx?.collections ?? []).flatMap((c: any) => c.stories.map((s: any) => link(`/stories/${s.id}`, s.title))));
+  } else if (path === '/directory') {
+    const parishes = (await data(origin, 'parishes_listed.json')) ?? [];
+    more = list(parishes.map((p: any) => link(`/directory/${p.id}`, `${p.name}${p.city ? `, ${p.city}` : ''}${p.country ? `, ${p.country}` : ''}`)));
+  }
+  return `<h1>${esc(m.title)}</h1><p>${esc(m.description)}</p>${more}`;
 }
 
-const titleCase = (s: string) => s.replace(/(^|\s)\S/g, c => c.toUpperCase());
-
-async function metaFor(url: URL): Promise<Meta | null> {
+export async function metaFor(url: URL): Promise<Meta | null> {
   const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   const origin = url.origin;
-  if (parts.length === 1) return STATIC[`/${parts[0]}`] ?? null;
+  if (parts.length === 1) {
+    const m = STATIC[`/${parts[0]}`];
+    return m ? { ...m, trail: [[m.kind ?? m.title, `/${parts[0]}`]], body: await staticBody(origin, `/${parts[0]}`, m) } : null;
+  }
   const [section, id, extra] = parts;
 
   switch (section) {
@@ -82,9 +143,10 @@ async function metaFor(url: URL): Promise<Meta | null> {
       if (!a) return null;
       const description = clip(a.summary || plain(a.body));
       return {
-        title: a.title, description, kind: 'Article', type: 'article',
-        jsonLd: { '@context': 'https://schema.org', '@type': 'Article', headline: a.title, description, datePublished: a.published_at, author: { '@type': 'Person', name: a.author_name }, publisher: { '@type': 'Organization', name: SITE } },
+        title: a.title, description, kind: 'Article', type: 'article', trail: [['Articles', '/articles'], [a.title, url.pathname]],
+        jsonLd: [{ '@context': 'https://schema.org', '@type': 'Article', headline: a.title, description, datePublished: a.published_at, author: { '@type': 'Person', name: a.author_name }, publisher: { '@type': 'Organization', name: SITE } }],
         image: `${origin}/api/og?${new URLSearchParams({ title: a.title, sub: `by ${a.author_name}`, kind: 'Article' })}`,
+        body: `<article><h1>${esc(a.title)}</h1><p>By ${esc(a.author_name)}</p>${String(a.body ?? '').split(/\n{2,}/).map(p => `<p>${esc(plain(p))}</p>`).join('')}</article>`,
       };
     }
     case 'live': {
@@ -94,20 +156,27 @@ async function metaFor(url: URL): Promise<Meta | null> {
       const [p] = await rest(`parish_directory?id=eq.${s.parish_id}&select=name`);
       const when = s.status === 'live' ? 'Live now' : s.scheduled_at ? new Date(s.scheduled_at).toUTCString().slice(0, 22) : 'Broadcast';
       return {
-        title: `${s.title} — ${p?.name ?? 'Live'}`, description: clip(s.description || `${when}. Watch with us on ${SITE}.`), kind: s.status === 'live' ? '● LIVE' : 'Broadcast', type: 'video.other',
-        jsonLd: { '@context': 'https://schema.org', '@type': 'BroadcastEvent', name: s.title, isLiveBroadcast: true, startDate: s.started_at ?? s.scheduled_at, publishedOn: { '@type': 'BroadcastService', name: p?.name } },
+        title: `${s.title}: ${p?.name ?? 'Live'}`, description: clip(s.description || `${when}. Watch with us on ${SITE}.`), kind: s.status === 'live' ? '● LIVE' : 'Broadcast', type: 'video.other',
+        trail: [['Online Church', '/live'], [s.title, url.pathname]],
+        jsonLd: [{ '@context': 'https://schema.org', '@type': 'BroadcastEvent', name: s.title, isLiveBroadcast: true, startDate: s.started_at ?? s.scheduled_at, publishedOn: { '@type': 'BroadcastService', name: p?.name } }],
         image: `${origin}/api/og?${new URLSearchParams({ title: s.title, sub: `${p?.name ?? ''} · ${when}`, kind: s.status === 'live' ? 'LIVE' : 'Broadcast' })}`,
       };
     }
     case 'directory': {
-      if (!/^[0-9a-f-]{36}$/.test(id)) return null;
-      const [p] = await rest(`parish_directory?id=eq.${id}&select=name,city,country,shepherd_name,kind,cover_url`);
+      // A parish from the Church's published list, or one that joined the app
+      let p: any;
+      if (/^[0-9a-f-]{36}$/.test(id)) [p] = await rest(`parish_directory?id=eq.${id}&select=name,city,state_region,country,address,shepherd_name,kind,cover_url`);
+      else if (/^listed-[a-z0-9-]+$/.test(id)) p = ((await data(origin, 'parishes_listed.json')) ?? []).find((x: any) => x.id === id);
       if (!p) return null;
-      const where = [p.city, p.country].filter(Boolean).join(', ');
+      const where = [p.city, p.state_region, p.country].filter(Boolean).join(', ');
+      const what = p.kind === 'ministry' ? 'Ministry' : `${CHURCH} parish`;
       return {
-        title: p.name, description: clip(`${p.kind === 'ministry' ? 'Ministry' : 'Celestial Church of Christ parish'}${where ? ` in ${where}` : ''}${p.shepherd_name ? `. Shepherd: ${p.shepherd_name}` : ''}. Services, events, livestreams and giving.`),
+        title: `${p.name}${p.city ? `, ${p.city}` : ''}`,
+        description: clip(`${what}${where ? ` in ${where}` : ''}${p.shepherd_name ? `. Shepherd: ${p.shepherd_name}` : ''}. Address, services, events and livestreams.`),
         kind: p.kind === 'ministry' ? 'Ministry' : 'Parish', image: p.cover_url || undefined,
-        jsonLd: { '@context': 'https://schema.org', '@type': 'Church', name: p.name, address: where },
+        trail: [['Parishes', '/directory'], [p.name, url.pathname]],
+        jsonLd: [{ '@context': 'https://schema.org', '@type': 'Church', name: p.name, address: { '@type': 'PostalAddress', streetAddress: p.address || undefined, addressLocality: p.city || undefined, addressRegion: p.state_region || undefined, addressCountry: p.country || undefined }, ...(p.latitude && p.longitude ? { geo: { '@type': 'GeoCoordinates', latitude: p.latitude, longitude: p.longitude } } : {}) }],
+        body: `<h1>${esc(p.name)}</h1><p>${esc(what)}${where ? ` in ${esc(where)}` : ''}.</p>${p.address ? `<p>Address: ${esc(p.address)}</p>` : ''}${p.shepherd_name ? `<p>Shepherd: ${esc(p.shepherd_name)}</p>` : ''}<p>${link('/directory', 'All parishes')}</p>`,
       };
     }
     case 'people': {
@@ -117,52 +186,93 @@ async function metaFor(url: URL): Promise<Meta | null> {
       const name = [p.church_title, p.display_name].filter(Boolean).join(' ');
       const role = [p.rank, [p.office, p.office_scope].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
       return {
-        title: name, description: clip(p.bio || role || 'Member of the Celestial Church of Christ'), kind: 'Profile', type: 'profile', image: p.avatar_url || undefined,
-        jsonLd: { '@context': 'https://schema.org', '@type': 'Person', name, jobTitle: role || undefined },
+        title: name, description: clip(p.bio || role || `Member of the ${CHURCH}`), kind: 'Profile', type: 'profile', image: p.avatar_url || undefined,
+        jsonLd: [{ '@context': 'https://schema.org', '@type': 'Person', name, jobTitle: role || undefined }],
       };
     }
     case 'hymns': {
-      const h = (await hymns(origin)).find((x: any) => String(x.number) === id);
-      if (!h) return null;
-      const first = (h.verses?.[0]?.yoruba_lines ?? h.verses?.[0]?.yorubaLines ?? []).slice(0, 2).join(' / ');
-      const title = `CCC Hymn ${h.number} — ${h.yoruba_title || h.english_title}`;
-      return { title, description: clip(`${first}${h.english_title ? ` · ${h.english_title}` : ''}. Lyrics in Yorùbá and English.`), kind: `Hymn ${h.number}`,
-               image: `${origin}/api/og?${new URLSearchParams({ title: h.yoruba_title || h.english_title || `Hymn ${h.number}`, sub: h.english_title ?? '', kind: `Hymn ${h.number}` })}` };
+      const all = await hymnList(origin);
+      const at = all.findIndex((x: any) => String(x.number) === id);
+      if (at < 0) return null;
+      const h = all[at];
+      const n = hymnNames(h);
+      const section = h.section?.english ? ` · ${h.section.english}` : '';
+      const lines = (h.verses ?? []).flatMap((v: any) => v.yoruba_lines ?? []);
+      const english = (h.verses ?? []).flatMap((v: any) => v.english_lines ?? []);
+      const name = `${n.yoruba}${n.english ? ` (${n.english})` : ''}`;
+      const verses = (h.verses ?? []).map((v: any) => {
+        const label = v.kind === 'chorus' ? 'Chorus' : `Verse ${v.number ?? ''}`.trim();
+        return `<h3>${esc(label)}</h3><p lang="yo">${(v.yoruba_lines ?? []).map(esc).join('<br>')}</p>${v.english_lines?.length ? `<p lang="en">${v.english_lines.map(esc).join('<br>')}</p>` : ''}`;
+      }).join('');
+      const prev = all[at - 1], next = all[at + 1];
+      return {
+        title: `CCC Hymn ${h.number}: ${name}`,
+        description: clip(`${lines.slice(0, 2).join(' ')}${english.length ? ` · ${english.slice(0, 2).join(' ')}` : ''}. Celestial Church of Christ hymn ${h.number}, lyrics in Yorùbá and English${section}.`),
+        kind: `Hymn ${h.number}`,
+        trail: [['CCC Hymnal', '/hymns'], [`Hymn ${h.number}`, url.pathname]],
+        jsonLd: [{ '@context': 'https://schema.org', '@type': 'MusicComposition', name: `CCC Hymn ${h.number}: ${n.yoruba}`, alternateName: n.english || undefined, inLanguage: ['yo', 'en'], genre: 'Hymn', isPartOf: { '@type': 'CreativeWork', name: 'Celestial Church of Christ Hymnal' }, lyrics: { '@type': 'CreativeWork', text: [...lines, ...english].join('\n') } }],
+        image: `${origin}/api/og?${new URLSearchParams({ title: n.yoruba || `Hymn ${h.number}`, sub: n.english, kind: `CCC Hymn ${h.number}` })}`,
+        body: `<article><h1>CCC Hymn ${esc(h.number)}: ${esc(name)}</h1>${h.section?.english ? `<p>${esc(h.section.english)}${h.section.yoruba ? `, ${esc(h.section.yoruba)}` : ''}</p>` : ''}${verses}</article><p>${prev ? link(`/hymns/${prev.number}`, `Hymn ${prev.number}`) : ''} ${link('/hymns', 'All hymns')} ${next ? link(`/hymns/${next.number}`, `Hymn ${next.number}`) : ''}</p>`,
+      };
     }
     case 'stories': {
       if (!/^(bs|cl)-[a-z0-9-]+$/.test(id)) return null;
-      try {
-        const s = await (await fetch(`${origin}/data/stories/${id}.json`)).json();
-        return { title: `${s.title} — Bible stories`, description: clip(s.paragraphs?.[0] ?? ''), kind: `Story ${s.number}`, type: 'article',
-                 image: s.image?.src ? `${origin}${s.image.src}` : undefined };
-      } catch { return null; }
+      const s = await data(origin, `stories/${id}.json`);
+      if (!s?.title) return null;
+      return {
+        title: `${s.title}: a Bible story for children`, description: clip(s.paragraphs?.[0] ?? ''), kind: `Story ${s.number ?? ''}`.trim(), type: 'article',
+        trail: [['Bible stories', '/stories'], [s.title, url.pathname]],
+        image: s.image?.src ? `${origin}${s.image.src}` : undefined,
+        jsonLd: [{ '@context': 'https://schema.org', '@type': 'Article', headline: s.title, audience: { '@type': 'PeopleAudience', suggestedMaxAge: 12 }, publisher: { '@type': 'Organization', name: SITE } }],
+        body: `<article><h1>${esc(s.title)}</h1>${s.ref ? `<p>${esc(s.ref)}</p>` : ''}${(s.paragraphs ?? []).map((p: string) => `<p>${esc(p)}</p>`).join('')}${s.questions?.length ? `<h2>Questions</h2>${list(s.questions.map(esc))}` : ''}</article><p>${link('/stories', 'All Bible stories')}</p>`,
+      };
     }
     case 'bible': {
-      const book = titleCase(id.replace(/-/g, ' '));
+      const books: any[] = (await data(origin, 'bible/books.json')) ?? [];
+      const book = books.find(b => bibleSlug(b.name) === id.toLowerCase());
       const chapter = Number(extra);
-      if (!chapter) return null;
-      let first = '';
-      try {
-        const d = await (await fetch(`${origin}/data/bible/en/${book.replace(/\s+/g, '')}.json`)).json();
-        first = d.chapters?.find((c: any) => Number(c.chapter) === chapter)?.verses?.[0]?.text ?? '';
-      } catch { /* no data */ }
-      return { title: `${book} ${chapter} (KJV)`, description: clip(first ? `“${first}” — ${book} ${chapter}:1` : `Read ${book} chapter ${chapter} in the King James Version and in Yorùbá.`),
-               kind: 'Bible', image: `${origin}/api/og?${new URLSearchParams({ title: `${book} ${chapter}`, sub: clip(first, 120), kind: 'Holy Bible' })}` };
+      if (!book || !Number.isInteger(chapter) || chapter < 1 || chapter > book.chapterCount) return null;
+      const file = `${book.name.replace(/\s+/g, '')}.json`;
+      const [en, yo] = await Promise.all([data(origin, `bible/en/${file}`), data(origin, `bible/yo/${file}`)]);
+      const verses = (d: any) => d?.chapters?.find((c: any) => Number(c.chapter) === chapter)?.verses ?? [];
+      const e = verses(en), y = verses(yo);
+      const first = e[0]?.text ?? '';
+      const ref = `${book.name} ${chapter}`;
+      const nextRef = chapter < book.chapterCount ? `/bible/${id}/${chapter + 1}` : null;
+      const prevRef = chapter > 1 ? `/bible/${id}/${chapter - 1}` : null;
+      return {
+        title: `${ref} KJV and Yorùbá Bible`,
+        description: clip(first ? `${ref}:1 “${first}” Read ${ref} in the King James Version and in Yorùbá.` : `Read ${ref} in the King James Version and in Yorùbá.`),
+        kind: 'Holy Bible', trail: [['Holy Bible', '/bible'], [ref, url.pathname]],
+        image: `${origin}/api/og?${new URLSearchParams({ title: ref, sub: clip(first, 120), kind: 'Holy Bible' })}`,
+        body: `<article><h1>${esc(ref)} (King James Version)</h1>${e.map((v: any) => `<p><sup>${esc(v.verse)}</sup> ${esc(v.text)}</p>`).join('')}${y.length ? `<h2 lang="yo">${esc(ref)} ní Yorùbá</h2>${y.map((v: any) => `<p lang="yo"><sup>${esc(v.verse)}</sup> ${esc(v.text)}</p>`).join('')}` : ''}</article><p>${prevRef ? link(prevRef, `${book.name} ${chapter - 1}`) : ''} ${link('/bible', 'All books')} ${nextRef ? link(nextRef, `${book.name} ${chapter + 1}`) : ''}</p>`,
+      };
     }
     case 'services': {
-      const name = titleCase(id.replace(/_/g, ' '));
-      return { title: `${name} — Order of Service`, description: `The order of the ${name} of the Celestial Church of Christ, step by step, with hymns and readings.`, kind: 'Order of Service' };
+      const s = (await serviceList(origin)).find((x: any) => x.id === id);
+      if (!s) return null;
+      const steps = (s.steps ?? []).filter((st: any) => !st.isHeader && st.text).map((st: any) => esc(st.text));
+      const when = [s.day, s.time].filter(Boolean).join(', ');
+      return {
+        title: `${s.displayName}: Order of Service`,
+        description: clip(`The order of the ${s.displayName}${when ? ` (${when})` : ''} of the ${CHURCH}, step by step, with hymns and readings.`),
+        kind: 'Order of Service', trail: [['Order of Service', '/services'], [s.displayName, url.pathname]],
+        jsonLd: [{ '@context': 'https://schema.org', '@type': 'HowTo', name: `${s.displayName}: Order of Service`, step: steps.slice(0, 60).map((t: string, i: number) => ({ '@type': 'HowToStep', position: i + 1, text: t })) }],
+        body: `<article><h1>${esc(s.displayName)}: Order of Service</h1>${when ? `<p>${esc(when)}</p>` : ''}${steps.length ? `<ol>${steps.map((t: string) => `<li>${t}</li>`).join('')}</ol>` : ''}</article><p>${link('/services', 'All services')}</p>`,
+      };
     }
     case 'lessons':
-      return /^\d{4}-\d{2}-\d{2}$/.test(id) ? { title: `Bible lessons for ${id}`, description: 'The readings of the Celestial Church of Christ for this day.', kind: 'Bible lessons' } : null;
+      return /^\d{4}-\d{2}-\d{2}$/.test(id) ? { title: `Bible lessons for ${id}`, description: `The readings of the ${CHURCH} for this day.`, kind: 'Bible lessons', trail: [['Bible lessons', '/lessons'], [id, url.pathname]] } : null;
   }
   return null;
 }
 
-function inject(html: string, url: URL, m: Meta): string {
+export function inject(html: string, url: URL, m: Meta): string {
   const title = `${m.title} | ${SITE}`;
   const image = m.image ?? `${url.origin}/api/og?${new URLSearchParams({ title: m.title, sub: clip(m.description, 110), kind: m.kind ?? SITE })}`;
   const canonical = `${url.origin}${url.pathname}`;
+  const crumbs = m.trail?.length ? [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [[SITE, '/'], ...m.trail].map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${url.origin}${path}` })) }] : [];
+  const ld = [...(m.jsonLd ?? []), ...crumbs];
   const tags = [
     `<title>${esc(title)}</title>`,
     `<meta name="description" content="${esc(m.description)}" />`,
@@ -174,18 +284,23 @@ function inject(html: string, url: URL, m: Meta): string {
     `<meta property="og:image" content="${esc(image)}" />`,
     `<meta property="og:image:width" content="1200" />`,
     `<meta property="og:image:height" content="630" />`,
+    `<meta property="og:image:alt" content="${esc(m.title)}" />`,
     `<meta name="twitter:card" content="summary_large_image" />`,
     `<meta name="twitter:title" content="${esc(m.title)}" />`,
     `<meta name="twitter:description" content="${esc(m.description)}" />`,
     `<meta name="twitter:image" content="${esc(image)}" />`,
-    m.jsonLd ? `<script type="application/ld+json">${JSON.stringify(m.jsonLd).replace(/</g, '\\u003c')}</script>` : '',
+    ...ld.map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`),
   ].join('\n    ');
   // Replace the defaults in index.html
-  const cleaned = html
+  let out = html
     .replace(/<title>[\s\S]*?<\/title>/, '')
-    .replace(/<meta (name|property)="(description|og:[a-z:]+|twitter:[a-z]+)"[^>]*>\s*/g, '')
-    .replace(/<link rel="canonical"[^>]*>\s*/, '');
-  return cleaned.replace('</head>', `    ${tags}\n  </head>`);
+    .replace(/<meta (name|property)="(description|og:[a-z:]+|twitter:[a-z:]+)"[^>]*>\s*/g, '')
+    .replace(/<link rel="canonical"[^>]*>\s*/, '')
+    .replace('</head>', `    ${tags}\n  </head>`);
+  // The page's own words, under the splash, until the app draws over them
+  const body = `<main id="cw-page" style="max-width:720px;margin:0 auto;padding:24px 16px;font-family:system-ui,sans-serif;line-height:1.6">${m.body ?? `<h1>${esc(m.title)}</h1><p>${esc(m.description)}</p>`}${nav()}</main>`;
+  out = out.replace(/(<div id="root">[\s\S]*?<div id="splash"[\s\S]*?<\/div>)/, `$1\n      ${body}`);
+  return out;
 }
 
 /** Let Vercel serve the request as if there were no middleware */
@@ -205,8 +320,7 @@ export default async function middleware(request: Request): Promise<Response> {
   let meta: Meta | null = null;
   try { meta = await metaFor(url); } catch { meta = null; }
   if (!meta) return passThrough();
-  const body = inject(html, url, meta);
-  return new Response(body, {
+  return new Response(inject(html, url, meta), {
     status: 200,
     headers: {
       'content-type': 'text/html; charset=utf-8',
