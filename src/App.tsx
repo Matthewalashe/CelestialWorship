@@ -51,6 +51,7 @@ const Live = React.lazy(() => import('./pages/Live'));
 const LiveStream = React.lazy(() => import('./pages/LiveStream'));
 const Quiz = React.lazy(() => import('./pages/Quiz'));
 const Learn = React.lazy(() => import('./pages/Learn'));
+const Christmas = React.lazy(() => import('./pages/Christmas'));
 const Library = React.lazy(() => import('./pages/Library'));
 const ChurchStructure = React.lazy(() => import('./pages/ChurchStructure'));
 const Person = React.lazy(() => import('./pages/Person'));
@@ -145,6 +146,7 @@ function App() {
             <Route path="/online-church" element={<Live />} />
             <Route path="/live/:id" element={<LiveStream />} />
             <Route path="/learn" element={<Learn />} />
+            <Route path="/christmas" element={<Christmas />} />
             <Route path="/library" element={<Library />} />
             <Route path="/structure" element={<ChurchStructure />} />
             <Route path="/people/:id" element={<Person />} />

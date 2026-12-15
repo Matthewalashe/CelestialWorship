@@ -10,7 +10,7 @@ const DATA = join(ROOT, 'public', 'data');
 const BASE = 'https://celestialworship.online';
 const read = p => JSON.parse(readFileSync(join(DATA, p), 'utf-8'));
 
-const PAGES = ['/', '/today', '/hymns', '/bible', '/services', '/devotion', '/lessons', '/events', '/our-church', '/structure', '/constitution',
+const PAGES = ['/', '/christmas', '/today', '/hymns', '/bible', '/services', '/devotion', '/lessons', '/events', '/our-church', '/structure', '/constitution',
   '/quiz', '/articles', '/library', '/directory', '/live', '/learn', '/install', '/stories', '/maps'];
 
 const urls = [...PAGES];

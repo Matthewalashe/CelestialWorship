@@ -1,6 +1,7 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link, Navigate } from 'react-router-dom';
-import { BookOpen, Music, Bird, ChevronRight, Radio, Clock } from 'lucide-react';
+import { BookOpen, Music, Bird, ChevronRight, Radio, Clock, Gift } from 'lucide-react';
+import { daysUntil, isChristmasSeason, nextChristmas } from '../lib/christmas';
 import { useLessons } from '../hooks/useLessons';
 import { useHymns } from '../hooks/useHymns';
 import { useServices } from '../hooks/useServices';
@@ -8,7 +9,7 @@ import { useParishes } from '../hooks/useParishes';
 import { useReadingProgress } from '../hooks/useProgress';
 import { hasOnboarded } from '../hooks/useProfile';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { useT, tr } from '../i18n';
+import { useT, tr, trf } from '../i18n';
 import { getServiceScheduleForDate, formatDate, toISODate, formatServiceTime, hourlyPrayersForDate } from '../utils/dateUtils';
 import { getLiturgicalExclamation, getLiturgicalSeason } from '../utils/liturgical';
 import { churchObservances } from '../utils/churchCalendar';
@@ -145,6 +146,18 @@ export default function Home() {
           </Link>
         )}
       </section>
+
+      {/* In the season: cards, hymns, the convocation and the End of Year Service */}
+      {isChristmasSeason(today) && (
+        <Link to="/christmas" className="flex items-center gap-4 rounded-3xl border p-5" style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
+          <Gift size={28} aria-hidden style={{ color: 'var(--color-accent-gold)' }} className="shrink-0" />
+          <span className="flex-1 min-w-0">
+            <span className="block font-bold font-[Outfit]" style={{ color: 'var(--color-text-primary)' }}>{tr('Christmas and the New Year')}</span>
+            <span className="block text-xs" style={muted}>{(() => { const d = daysUntil(nextChristmas(today), today); return d > 0 && d < 30 ? trf('{n} days to Christmas', { n: d }) + ' · ' : ''; })()}{tr('Send a card, sing the Christmas hymns')}</span>
+          </span>
+          <ChevronRight size={18} style={muted} aria-hidden />
+        </Link>
+      )}
 
       {/* Ministering soon */}
       {duties.length > 0 && (

@@ -101,6 +101,12 @@ describe('every public page tells search engines what it is', () => {
     expect(html).not.toContain('"><img');
   });
 
+  it('gives the Christmas page its hymns, readings and the End of Year Service', async () => {
+    const { m, html } = await page('/christmas');
+    expect(m!.title).toContain('Christmas');
+    for (const s of ['href="/hymns/851"', 'href="/hymns/909"', 'href="/bible/luke/2"', 'Imeko', 'href="/services/end_of_year"']) expect(html).toContain(s);
+  });
+
   it('uses no em dashes in what it writes', async () => {
     for (const path of ['/hymns/234', '/stories/bs-01', '/services/morning_service', '/events', '/stories', '/directory']) {
       const { m } = await page(path);

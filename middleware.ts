@@ -11,7 +11,7 @@ export const config = {
   matcher: [
     '/articles/:id', '/live/:id', '/hymns/:number', '/stories/:id', '/directory/:id', '/bible/:book/:chapter',
     '/services/:id', '/lessons/:date', '/people/:id',
-    '/library', '/structure', '/directory', '/install', '/today', '/lessons',
+    '/library', '/structure', '/directory', '/install', '/today', '/lessons', '/christmas',
     '/stories', '/learn', '/quiz', '/maps', '/events', '/live', '/articles', '/our-church', '/constitution', '/hymns', '/bible', '/services', '/devotion',
   ],
 };
@@ -56,6 +56,7 @@ const MAIN_LINKS: [string, string][] = [
 const nav = () => `<nav aria-label="${SITE}">${list(MAIN_LINKS.map(([p, t]) => link(p, t)))}</nav>`;
 
 const STATIC: Record<string, Meta> = {
+  '/christmas': { title: 'Christmas and the New Year: CCC hymns, readings and cards', description: `Christmas hymns of the ${CHURCH} in Yorùbá and English, the Christmas readings, the convocation at Imeko, the End of Year Service, and free Christmas cards to send on WhatsApp.`, kind: 'Christmas' },
   '/today': { title: 'Today', description: `Today's services, the verse of the day and the Bible readings of the ${CHURCH}.`, kind: 'Today' },
   '/lessons': { title: 'Bible lessons', description: `The weekly Bible readings of the ${CHURCH}, with the lessons for every day of the year.`, kind: 'Bible lessons' },
   '/stories': { title: 'Bible stories for children', description: '136 Bible stories for children, with pictures and questions, from the Creation to the early Church.', kind: 'Stories' },
@@ -120,6 +121,13 @@ async function staticBody(origin: string, path: string, m: Meta): Promise<string
   } else if (path === '/stories') {
     const idx = await data(origin, 'stories/index.json');
     more = list((idx?.collections ?? []).flatMap((c: any) => c.stories.map((s: any) => link(`/stories/${s.id}`, s.title))));
+  } else if (path === '/christmas') {
+    const all = await hymnList(origin);
+    const hymns = [851, 852, 853, 854, 855, 909].map(n => all.find(h => h.number === n)).filter(Boolean);
+    more = `<h2>Christmas hymns</h2>${list(hymns.map(h => { const n = hymnNames(h); return link(`/hymns/${h.number}`, `Hymn ${h.number}: ${n.yoruba}${n.english ? ` (${n.english})` : ''}`); }))}`
+      + `<h2>Christmas readings</h2>${list([['luke', 2, 'Luke 2: the birth of Jesus'], ['matthew', 1, 'Matthew 1: Emmanuel'], ['matthew', 2, 'Matthew 2: the wise men'], ['isaiah', 9, 'Isaiah 9: unto us a child is born'], ['john', 1, 'John 1: the Word made flesh']].map(([b, c, t]) => link(`/bible/${b}/${c}`, String(t))))}`
+      + `<h2>The Christmas convocation at Imeko</h2><p>Every year members gather for Christmas in remembrance of the birth of Christ (Luke 2:1), at the Celestial City, Imeko, Ogun State. Holy Communion is held on Christmas Day. Dates vary a little each year: confirm with your parish.</p>`
+      + `<h2>The End of Year Service</h2><p>31 December at 10 PM, with a lighted candle for each worshipper. ${link('/services/end_of_year', 'The Order of Service')}</p>`;
   } else if (path === '/directory') {
     const parishes = (await data(origin, 'parishes_listed.json')) ?? [];
     more = list(parishes.map((p: any) => link(`/directory/${p.id}`, `${p.name}${p.city ? `, ${p.city}` : ''}${p.country ? `, ${p.country}` : ''}`)));
