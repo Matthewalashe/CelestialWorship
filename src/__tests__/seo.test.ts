@@ -77,7 +77,7 @@ describe('every public page tells search engines what it is', () => {
   it('lists the steps of a service, and every hymn on the hymnal page', async () => {
     const svc = await page('/services/morning_service');
     expect(svc.m!.title).toBe('Morning Service: Order of Service');
-    expect(svc.html).toContain('<ol>');
+    expect(svc.html).toContain('<ol class=');
     expect(count((await page('/hymns')).html, 'href="/hymns/')).toBeGreaterThanOrEqual(457);
   });
 
@@ -99,11 +99,14 @@ describe('every public page tells search engines what it is', () => {
     }
   });
 
-  it('keeps the loading screen on section pages, with the words under it', async () => {
-    const { html } = await page('/hymns');
-    const root = html.indexOf('<div id="root">'), splash = html.indexOf('id="splash"'), words = html.indexOf('<main id="cw-page"');
-    expect(root).toBeLessThan(splash);
-    expect(splash).toBeLessThan(words);
+  it('shows section pages at once too, laid out like the app', async () => {
+    for (const path of ['/hymns', '/services', '/stories', '/directory', '/christmas']) {
+      const { m, html } = await page(path);
+      expect(html, path).not.toContain('id="splash"');
+      expect(m!.screen, path).toMatch(/^src\/pages\/\w+\.tsx$/);
+      expect(html.indexOf('<main id="cw-page"'), path).toBeGreaterThan(html.indexOf('<div id="root">'));
+    }
+    expect((await page('/stories')).html).toContain('<img src="/stories/');
   });
 
   it('cannot be broken by what a parish or article contains', async () => {

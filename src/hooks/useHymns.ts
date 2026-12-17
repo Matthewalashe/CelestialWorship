@@ -4,10 +4,12 @@ import { searchHymns, filterByCategory } from '../utils/search';
 
 // Cache the in-flight promise so pages mounting together share one fetch
 let hymnsPromise: Promise<Hymn[]> | null = null;
+/** The hymnal once it has arrived, for a screen's first drawing */
+let hymnsHere: Hymn[] | null = null;
 
 export function loadHymns(): Promise<Hymn[]> {
   if (!hymnsPromise) {
-    hymnsPromise = fetchHymns().catch(err => {
+    hymnsPromise = fetchHymns().then(h => { hymnsHere = h; return h; }).catch(err => {
       hymnsPromise = null; // allow a retry after a failure
       throw err;
     });
@@ -48,11 +50,12 @@ export function normalizeHymn(h: any): Hymn {
 }
 
 export function useHymns() {
-  const [hymns, setHymns] = useState<Hymn[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [hymns, setHymns] = useState<Hymn[]>(() => hymnsHere ?? []);
+  const [loading, setLoading] = useState(() => !hymnsHere);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    if (hymnsHere) return;
     loadHymns()
       .then(setHymns)
       .catch(e => setError(e.message))

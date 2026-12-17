@@ -52,3 +52,6 @@ export function useDevotionData() {
   const { data, loading, error } = resource.useResource(EMPTY);
   return { services: data, loading, error };
 }
+
+/** Fetched ahead, before a screen that shows it first draws (App.tsx readyForPage) */
+export const loadDevotion = () => resource.load();

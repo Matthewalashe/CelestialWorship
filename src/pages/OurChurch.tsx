@@ -21,7 +21,7 @@ function LeaderCard({ leader, large = false }: { leader: Leader; large?: boolean
   return (
     <figure className="rounded-2xl border overflow-hidden" style={card}>
       {leader.photo ? (
-        <img src={leader.photo.src} alt={leader.photo.alt} loading="lazy" decoding="async"
+        <img src={leader.photo.src} alt={leader.photo.alt} loading={large ? 'eager' : 'lazy'} decoding="async" {...(large ? { fetchPriority: 'high' as const } : {})}
              className={`w-full object-cover ${large ? 'aspect-[4/5]' : 'aspect-square'}`} style={{ backgroundColor: 'var(--color-bg-secondary)' }} />
       ) : (
         <div className="w-full aspect-[3/1] flex items-center justify-center text-2xl font-bold font-[Outfit]"

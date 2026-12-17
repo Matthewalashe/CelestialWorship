@@ -34,3 +34,6 @@ export function useConstitutionSearch(query: string) {
 
   return { sections: filteredSections, meta: data?.meta ?? null, loading, error };
 }
+
+/** Fetched ahead, before a screen that shows it first draws (App.tsx readyForPage) */
+export const loadConstitution = () => constitutionResource.load();

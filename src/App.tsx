@@ -33,54 +33,54 @@ function readingScreen<P extends object>(load: () => Promise<{ default: React.Co
 // Lazy loading pages
 const Home = readingScreen(() => import('./pages/Home'));
 const Studio = readingScreen(() => import('./pages/Studio'));
-const Services = React.lazy(() => import('./pages/Services'));
+const Services = readingScreen(() => import('./pages/Services'));
 const ServiceDetail = readingScreen(() => import('./pages/ServiceDetail'));
-const Hymns = React.lazy(() => import('./pages/Hymns'));
+const Hymns = readingScreen(() => import('./pages/Hymns'));
 const HymnDetail = readingScreen(() => import('./pages/HymnDetail'));
-const Lessons = React.lazy(() => import('./pages/Lessons'));
-const LessonDetail = React.lazy(() => import('./pages/LessonDetail'));
-const Bible = React.lazy(() => import('./pages/Bible'));
+const Lessons = readingScreen(() => import('./pages/Lessons'));
+const LessonDetail = readingScreen(() => import('./pages/LessonDetail'));
+const Bible = readingScreen(() => import('./pages/Bible'));
 const BibleChapter = readingScreen(() => import('./pages/BibleChapter'));
-const Devotion = React.lazy(() => import('./pages/Devotion'));
-const Suggestions = React.lazy(() => import('./pages/Suggestions'));
-const Display = React.lazy(() => import('./pages/Display'));
-const Control = React.lazy(() => import('./pages/Control'));
-const Constitution = React.lazy(() => import('./pages/Constitution'));
-const Notes = React.lazy(() => import('./pages/Notes'));
-const SignIn = React.lazy(() => import('./pages/SignIn'));
-const Onboarding = React.lazy(() => import('./pages/Onboarding'));
-const Profile = React.lazy(() => import('./pages/Profile'));
-const OurChurch = React.lazy(() => import('./pages/OurChurch'));
-const PrayerRequests = React.lazy(() => import('./pages/PrayerRequests'));
-const Articles = React.lazy(() => import('./pages/Articles'));
+const Devotion = readingScreen(() => import('./pages/Devotion'));
+const Suggestions = readingScreen(() => import('./pages/Suggestions'));
+const Display = readingScreen(() => import('./pages/Display'));
+const Control = readingScreen(() => import('./pages/Control'));
+const Constitution = readingScreen(() => import('./pages/Constitution'));
+const Notes = readingScreen(() => import('./pages/Notes'));
+const SignIn = readingScreen(() => import('./pages/SignIn'));
+const Onboarding = readingScreen(() => import('./pages/Onboarding'));
+const Profile = readingScreen(() => import('./pages/Profile'));
+const OurChurch = readingScreen(() => import('./pages/OurChurch'));
+const PrayerRequests = readingScreen(() => import('./pages/PrayerRequests'));
+const Articles = readingScreen(() => import('./pages/Articles'));
 const ArticleDetail = readingScreen(() => import('./pages/ArticleDetail'));
-const ArticleEditor = React.lazy(() => import('./pages/ArticleEditor'));
-const Events = React.lazy(() => import('./pages/Events'));
-const Directory = React.lazy(() => import('./pages/Directory'));
+const ArticleEditor = readingScreen(() => import('./pages/ArticleEditor'));
+const Events = readingScreen(() => import('./pages/Events'));
+const Directory = readingScreen(() => import('./pages/Directory'));
 const ParishPage = readingScreen(() => import('./pages/ParishPage'));
-const ParishAdmin = React.lazy(() => import('./pages/ParishAdmin'));
-const Give = React.lazy(() => import('./pages/Give'));
-const Live = React.lazy(() => import('./pages/Live'));
-const LiveStream = React.lazy(() => import('./pages/LiveStream'));
-const Quiz = React.lazy(() => import('./pages/Quiz'));
-const Learn = React.lazy(() => import('./pages/Learn'));
-const Christmas = React.lazy(() => import('./pages/Christmas'));
-const Library = React.lazy(() => import('./pages/Library'));
-const ChurchStructure = React.lazy(() => import('./pages/ChurchStructure'));
-const Person = React.lazy(() => import('./pages/Person'));
-const Install = React.lazy(() => import('./pages/Install'));
-const ParishSpace = React.lazy(() => import('./pages/ParishSpace'));
-const JoinSpace = React.lazy(() => import('./pages/JoinSpace'));
+const ParishAdmin = readingScreen(() => import('./pages/ParishAdmin'));
+const Give = readingScreen(() => import('./pages/Give'));
+const Live = readingScreen(() => import('./pages/Live'));
+const LiveStream = readingScreen(() => import('./pages/LiveStream'));
+const Quiz = readingScreen(() => import('./pages/Quiz'));
+const Learn = readingScreen(() => import('./pages/Learn'));
+const Christmas = readingScreen(() => import('./pages/Christmas'));
+const Library = readingScreen(() => import('./pages/Library'));
+const ChurchStructure = readingScreen(() => import('./pages/ChurchStructure'));
+const Person = readingScreen(() => import('./pages/Person'));
+const Install = readingScreen(() => import('./pages/Install'));
+const ParishSpace = readingScreen(() => import('./pages/ParishSpace'));
+const JoinSpace = readingScreen(() => import('./pages/JoinSpace'));
 const SharedRoster = React.lazy(() => import('./pages/Shared').then(m => ({ default: m.SharedRoster })));
 const SharedPost = React.lazy(() => import('./pages/Shared').then(m => ({ default: m.SharedPost })));
-const Stories = React.lazy(() => import('./pages/Stories'));
+const Stories = readingScreen(() => import('./pages/Stories'));
 const StoryDetail = readingScreen(() => import('./pages/StoryDetail'));
-const MapGames = React.lazy(() => import('./pages/MapGames'));
-const Moderate = React.lazy(() => import('./pages/Moderate'));
-const Admin = React.lazy(() => import('./pages/Admin'));
-const GoLive = React.lazy(() => import('./pages/GoLive'));
-const JoinStudio = React.lazy(() => import('./pages/JoinStudio'));
-const NotFound = React.lazy(() => import('./pages/NotFound'));
+const MapGames = readingScreen(() => import('./pages/MapGames'));
+const Moderate = readingScreen(() => import('./pages/Moderate'));
+const Admin = readingScreen(() => import('./pages/Admin'));
+const GoLive = readingScreen(() => import('./pages/GoLive'));
+const JoinStudio = readingScreen(() => import('./pages/JoinStudio'));
+const NotFound = readingScreen(() => import('./pages/NotFound'));
 
 const LoadingFallback = () => (
   <div className="flex items-center justify-center min-h-[60vh]">
@@ -200,19 +200,48 @@ function App() {
 export async function readyForPage(path: string): Promise<void> {
   const [section, id, extra] = path.split('/').filter(Boolean);
   const waits: Promise<unknown>[] = [];
-  if (!section || section === 'today') waits.push(window.matchMedia('(min-width: 1024px)').matches && !section ? Studio.preload() : Home.preload());
-  else if (section === 'hymns' && id) waits.push(HymnDetail.preload());
-  else if (section === 'bible' && id && extra) {
-    waits.push(BibleChapter.preload());
-    waits.push(import('./hooks/useBible').then(async ({ loadChapter, preferredBibleVersion }) => {
-      const { BIBLE_BOOKS } = await import('./data/bibleBooks');
-      const book = BIBLE_BOOKS.find(b => b.name.toLowerCase().replace(/\s+/g, '-') === id.toLowerCase());
-      if (book) await loadChapter(book.name, Number(extra), new URLSearchParams(window.location.search).get('lang') || preferredBibleVersion());
-    }));
-  } else if (section === 'services' && id) waits.push(ServiceDetail.preload());
-  else if (section === 'stories' && id) waits.push(StoryDetail.preload());
-  else if (section === 'directory' && id) waits.push(ParishPage.preload());
-  else if (section === 'articles' && id && id !== 'write') waits.push(ArticleDetail.preload());
+  const data = (load: () => Promise<unknown>) => waits.push(load());
+  if (!section) waits.push(window.matchMedia('(min-width: 1024px)').matches ? Studio.preload() : Home.preload());
+  else if (section === 'today') waits.push(Home.preload());
+  else if (section === 'hymns') {
+    if (id) waits.push(HymnDetail.preload());
+    else { waits.push(Hymns.preload()); data(() => import('./hooks/useHymns').then(m => m.loadHymns())); }
+  } else if (section === 'bible') {
+    if (id && extra) {
+      waits.push(BibleChapter.preload());
+      data(() => import('./hooks/useBible').then(async ({ loadChapter, preferredBibleVersion }) => {
+        const { BIBLE_BOOKS } = await import('./data/bibleBooks');
+        const book = BIBLE_BOOKS.find(b => b.name.toLowerCase().replace(/\s+/g, '-') === id.toLowerCase());
+        if (book) await loadChapter(book.name, Number(extra), new URLSearchParams(window.location.search).get('lang') || preferredBibleVersion());
+      }));
+    } else waits.push(Bible.preload());
+  } else if (section === 'services') {
+    waits.push(id ? ServiceDetail.preload() : Services.preload());
+    data(() => import('./hooks/useServices').then(m => m.loadServices()));
+  } else if (section === 'devotion') {
+    waits.push(Devotion.preload());
+    data(() => import('./hooks/useServices').then(m => m.loadServices()));
+    data(() => import('./lib/devotion').then(m => m.loadDevotion()));
+  } else if (section === 'lessons') {
+    waits.push(id ? LessonDetail.preload() : Lessons.preload());
+    data(() => import('./hooks/useLessons').then(m => m.loadLessons()));
+  } else if (section === 'stories') {
+    waits.push(id ? StoryDetail.preload() : Stories.preload());
+    data(() => import('./lib/stories').then(m => m.loadStoryIndex()));
+  } else if (section === 'constitution') {
+    waits.push(Constitution.preload());
+    data(() => import('./hooks/useConstitution').then(m => m.loadConstitution()));
+  } else if (section === 'directory') {
+    waits.push(id ? ParishPage.preload() : Directory.preload());
+    data(() => import('./hooks/useParishes').then(m => m.preloadParishes()));
+  } else if (section === 'articles' && id && id !== 'write') waits.push(ArticleDetail.preload());
+  else {
+    const screens: Record<string, { preload: () => Promise<void> }> = {
+      learn: Learn, quiz: Quiz, maps: MapGames, events: Events, live: Live, articles: Articles, 'our-church': OurChurch,
+      install: Install, library: Library, structure: ChurchStructure, christmas: Christmas,
+    };
+    if (screens[section]) waits.push(screens[section].preload());
+  }
   await Promise.all(waits.map(w => w.catch(() => {})));
 }
 

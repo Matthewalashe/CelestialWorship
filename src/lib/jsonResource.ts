@@ -6,6 +6,8 @@ import { useState, useEffect } from 'react';
  */
 export function createJsonResource<Raw, T>(url: string, label: string, map: (raw: Raw) => T) {
   let promise: Promise<T> | null = null;
+  // Kept once it has arrived, so a screen opened later shows it on its first drawing instead of a loading state
+  let resolved: { value: T } | null = null;
 
   function load(): Promise<T> {
     if (!promise) {
@@ -15,6 +17,7 @@ export function createJsonResource<Raw, T>(url: string, label: string, map: (raw
           return r.json() as Promise<Raw>;
         })
         .then(map)
+        .then(value => { resolved = { value }; return value; })
         .catch(err => {
           promise = null;
           throw err;
@@ -24,8 +27,8 @@ export function createJsonResource<Raw, T>(url: string, label: string, map: (raw
   }
 
   function useResource(initial: T) {
-    const [data, setData] = useState<T>(initial);
-    const [loading, setLoading] = useState(true);
+    const [data, setData] = useState<T>(() => (resolved ? resolved.value : initial));
+    const [loading, setLoading] = useState(() => !resolved);
     const [error, setError] = useState<string | null>(null);
     useEffect(() => {
       let cancelled = false;

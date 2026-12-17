@@ -110,13 +110,20 @@ function loadSeed(): Promise<Parish[]> {
   return seedPromise;
 }
 
+/** The Church's published list and the starting list, fetched ahead for a first drawing of the directory */
+let parishesHere: Parish[] | null = null;
+export function preloadParishes(): Promise<void> {
+  return Promise.all([loadSeed(), loadListed()]).then(([seed, listed]) => { parishesHere ??= [...seed, ...listed]; });
+}
+
 export function useParishes() {
-  const [parishes, setParishes] = useState<Parish[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [parishes, setParishesState] = useState<Parish[]>(() => parishesHere ?? []);
+  const setParishes = useCallback((list: Parish[]) => { parishesHere = list; setParishesState(list); }, []);
+  const [loading, setLoading] = useState(() => !parishesHere);
   const [backendReady, setBackendReady] = useState(true);
 
   const refresh = useCallback(async () => {
-    setLoading(true);
+    if (!parishesHere) setLoading(true);
     const seed = [...await loadSeed(), ...await loadListed()];
     const { data, error } = await (await db()).from('parish_directory').select('*').order('country').order('name').limit(5000);
     if (error) {
@@ -130,7 +137,7 @@ export function useParishes() {
       setParishes([...(data as Parish[]), ...seed.filter(s => !names.has(key(s)))]);
     }
     setLoading(false);
-  }, []);
+  }, [setParishes]);
 
   useEffect(() => { refresh(); }, [refresh]);
 

@@ -44,3 +44,6 @@ export function markStoryRead(id: string) {
   const read = readStories();
   if (!read.includes(id)) { try { localStorage.setItem(READ_KEY, JSON.stringify([...read, id].slice(-500))); } catch {} }
 }
+
+/** Fetched ahead, before a screen that shows it first draws (App.tsx readyForPage) */
+export const loadStoryIndex = () => index.load();

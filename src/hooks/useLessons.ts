@@ -32,3 +32,6 @@ export function useLessonsByDate(date: string) {
 
   return { lessons: dateLessons, loading, error };
 }
+
+/** Fetched ahead, before a screen that shows it first draws (App.tsx readyForPage) */
+export const loadLessons = () => lessonsResource.load();

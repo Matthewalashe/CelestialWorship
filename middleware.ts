@@ -135,18 +135,27 @@ export function hymnNames(h: any): { yoruba: string; english: string } {
 }
 const bibleSlug = (name: string) => name.toLowerCase().replace(/\s+/g, '-');
 
+const SCREENS: Record<string, string> = {
+  '/today': 'Home', '/lessons': 'Lessons', '/stories': 'Stories', '/learn': 'Learn', '/quiz': 'Quiz', '/maps': 'MapGames',
+  '/events': 'Events', '/live': 'Live', '/articles': 'Articles', '/our-church': 'OurChurch', '/constitution': 'Constitution',
+  '/hymns': 'Hymns', '/bible': 'Bible', '/services': 'Services', '/install': 'Install', '/library': 'Library',
+  '/structure': 'ChurchStructure', '/directory': 'Directory', '/devotion': 'Devotion', '/christmas': 'Christmas',
+};
+
 async function staticBody(origin: string, path: string, m: Meta): Promise<string> {
   let more = '';
   if (path === '/hymns') {
     more = list((await hymnList(origin)).map(h => { const n = hymnNames(h); return link(`/hymns/${h.number}`, `Hymn ${h.number}: ${n.yoruba}${n.english ? ` (${n.english})` : ''}`); }));
-  } else if (path === '/services' || path === '/devotion') {
+  } else if (path === '/services') {
     more = list((await serviceList(origin)).map(s => link(`/services/${s.id}`, `${s.displayName}${s.day ? `, ${s.day}` : ''}${s.time ? `, ${s.time}` : ''}`)));
   } else if (path === '/bible') {
     const books = (await data(origin, 'bible/books.json')) ?? [];
     more = list(books.map((b: any) => link(`/bible/${bibleSlug(b.name)}/1`, b.name)));
   } else if (path === '/stories') {
     const idx = await data(origin, 'stories/index.json');
-    more = list((idx?.collections ?? []).flatMap((c: any) => c.stories.map((s: any) => link(`/stories/${s.id}`, s.title))));
+    const all = (idx?.collections ?? []).flatMap((c: any) => c.stories);
+    more = `<div class="grid grid-cols-2 gap-3 mb-6">${all.slice(0, 4).map((s: any) => `<a href="/stories/${esc(s.id)}" class="block"><img src="${esc(s.image)}" alt="" class="w-full aspect-[4/3] object-cover rounded-xl" width="400" height="300"><span class="block text-sm font-semibold mt-1">${esc(s.title)}</span></a>`).join('')}</div>`
+      + list(all.slice(4).map((s: any) => link(`/stories/${s.id}`, s.title)));
   } else if (path === '/christmas') {
     const all = await hymnList(origin);
     const hymns = [851, 852, 853, 854, 855, 909].map(n => all.find(h => h.number === n)).filter(Boolean);
@@ -154,11 +163,17 @@ async function staticBody(origin: string, path: string, m: Meta): Promise<string
       + `<h2>Christmas readings</h2>${list([['luke', 2, 'Luke 2: the birth of Jesus'], ['matthew', 1, 'Matthew 1: Emmanuel'], ['matthew', 2, 'Matthew 2: the wise men'], ['isaiah', 9, 'Isaiah 9: unto us a child is born'], ['john', 1, 'John 1: the Word made flesh']].map(([b, c, t]) => link(`/bible/${b}/${c}`, String(t))))}`
       + `<h2>The Christmas convocation at Imeko</h2><p>Every year members gather for Christmas in remembrance of the birth of Christ (Luke 2:1), at the Celestial City, Imeko, Ogun State. Holy Communion is held on Christmas Day. Dates vary a little each year: confirm with your parish.</p>`
       + `<h2>The End of Year Service</h2><p>31 December at 10 PM, with a lighted candle for each worshipper. ${link('/services/end_of_year', 'The Order of Service')}</p>`;
+  } else if (path === '/devotion') {
+    more = `<p class="text-base leading-relaxed mb-4" style="color:var(--color-text-secondary)">Worshipping alone? Take every part yourself, the service conductor’s words and the congregation’s answers. Each step shows who does what, and how it is done.</p>` + list((await serviceList(origin)).map(s => link(`/services/${s.id}`, `${s.displayName}${s.day ? `, ${s.day}` : ''}${s.time ? `, ${s.time}` : ''}`)));
+  } else if (path === '/our-church') {
+    more = `<figure class="rounded-2xl border overflow-hidden" style="border-color:var(--color-border)"><img src="/leaders/founder-sbj-oshoffa.jpg" alt="Rev. S. B. J. Oshoffa, seated, in a white and gold cap and a blue and white robe, holding a Bible" class="w-full object-cover aspect-[4/5]" fetchpriority="high" width="800" height="1000"><figcaption class="p-4"><p class="font-semibold">Rev. Samuel Bilewu Joseph Oshoffa</p><p class="text-xs" style="color:var(--color-text-muted)">Pastor and Founder · 11 October 1909 – 10 September 1985</p></figcaption></figure>`;
   } else if (path === '/directory') {
     const parishes = (await data(origin, 'parishes_listed.json')) ?? [];
     more = list(parishes.map((p: any) => link(`/directory/${p.id}`, `${p.name}${p.city ? `, ${p.city}` : ''}${p.country ? `, ${p.country}` : ''}`)));
   }
-  return `<h1>${esc(m.title)}</h1><p>${esc(m.description)}</p>${more}`;
+  return `<div class="max-w-2xl mx-auto px-4 py-6 pb-24"><h1 class="text-[2rem] leading-tight font-bold font-[Outfit] tracking-tight" style="color:var(--color-text-primary)">${esc(m.title)}</h1>`
+    + `<p class="text-base mt-3 leading-relaxed" style="color:var(--color-text-secondary)">${esc(m.description)}</p>`
+    + `<div class="mt-6 text-sm leading-relaxed space-y-1" style="color:var(--color-text-primary)">${more}</div></div>`;
 }
 
 export async function metaFor(url: URL): Promise<Meta | null> {
@@ -185,7 +200,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
   }
   if (parts.length === 1) {
     const m = STATIC[`/${parts[0]}`];
-    return m ? { ...m, trail: [[m.kind ?? m.title, `/${parts[0]}`]], body: await staticBody(origin, `/${parts[0]}`, m) } : null;
+    return m ? { ...m, trail: [[m.kind ?? m.title, `/${parts[0]}`]], body: await staticBody(origin, `/${parts[0]}`, m), reading: true, screen: SCREENS[`/${parts[0]}`] ? `src/pages/${SCREENS[`/${parts[0]}`]}.tsx` : undefined } : null;
   }
   const [section, id, extra] = parts;
 
@@ -288,7 +303,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
         trail: [['Bible stories', '/stories'], [s.title, url.pathname]],
         image: s.image?.src ? `${origin}${s.image.src}` : undefined,
         jsonLd: [{ '@context': 'https://schema.org', '@type': 'Article', headline: s.title, audience: { '@type': 'PeopleAudience', suggestedMaxAge: 12 }, publisher: { '@type': 'Organization', name: SITE } }],
-        body: `<article><h1>${esc(s.title)}</h1>${s.ref ? `<p>${esc(s.ref)}</p>` : ''}${(s.paragraphs ?? []).map((p: string) => `<p>${esc(p)}</p>`).join('')}${s.questions?.length ? `<h2>Questions</h2>${list(s.questions.map(esc))}` : ''}</article><p>${link('/stories', 'All Bible stories')}</p>`,
+        body: `<article class="max-w-2xl mx-auto px-4 py-6">${s.image?.src ? `<img src="${esc(s.image.src)}" alt="" class="w-full rounded-2xl" width="800" height="600">` : ''}<h1 class="text-2xl font-bold font-[Outfit] mt-4" style="color:var(--color-text-primary)">${esc(s.title)}</h1>${s.ref ? `<p class="text-sm" style="color:var(--color-text-muted)">${esc(s.ref)}</p>` : ''}${(s.paragraphs ?? []).map((p: string) => `<p>${esc(p)}</p>`).join('')}${s.questions?.length ? `<h2>Questions</h2>${list(s.questions.map(esc))}` : ''}</article><p>${link('/stories', 'All Bible stories')}</p>`,
       };
     }
     case 'bible': {
@@ -325,7 +340,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
         description: clip(`The order of the ${s.displayName}${when ? ` (${when})` : ''} of the ${CHURCH}, step by step, with hymns and readings.`),
         kind: 'Order of Service', trail: [['Order of Service', '/services'], [s.displayName, url.pathname]], reading: true, screen: 'src/pages/ServiceDetail.tsx',
         jsonLd: [{ '@context': 'https://schema.org', '@type': 'HowTo', name: `${s.displayName}: Order of Service`, step: steps.slice(0, 60).map((t: string, i: number) => ({ '@type': 'HowToStep', position: i + 1, text: t })) }],
-        body: `<article><h1>${esc(s.displayName)}: Order of Service</h1>${when ? `<p>${esc(when)}</p>` : ''}${steps.length ? `<ol>${steps.map((t: string) => `<li>${t}</li>`).join('')}</ol>` : ''}</article><p>${link('/services', 'All services')}</p>`,
+        body: `<article class="max-w-2xl mx-auto px-4 py-6"><h1 class="text-2xl font-bold font-[Outfit]" style="color:var(--color-text-primary)">${esc(s.displayName)}: Order of Service</h1>${when ? `<p class="text-sm mt-1" style="color:var(--color-text-muted)">${esc(when)}</p>` : ''}${steps.length ? `<ol class="mt-5 space-y-3 text-base leading-relaxed" style="color:var(--color-text-primary)">${steps.map((t: string) => `<li>${t}</li>`).join('')}</ol>` : ''}</article><p>${link('/services', 'All services')}</p>`,
       };
     }
     case 'lessons':

@@ -67,3 +67,6 @@ export function useService(serviceId: string) {
 
   return { service, loading, error };
 }
+
+/** Fetched ahead, before a screen that shows it first draws (App.tsx readyForPage) */
+export const loadServices = () => servicesResource.load();
