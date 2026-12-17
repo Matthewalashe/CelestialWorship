@@ -86,12 +86,22 @@ describe('every public page tells search engines what it is', () => {
     expect(html).toContain('"@type":"Church"');
   });
 
-  it('keeps the app working: the page sits under the splash inside the root', async () => {
-    const { html } = await page('/stories/bs-01');
+  it('shows the words of a page someone came to read at once, inside the root the app draws into', async () => {
+    for (const path of ['/stories/bs-01', '/hymns/234', '/bible/john/3', '/services/morning_service']) {
+      const { html } = await page(path);
+      expect(html, path).not.toContain('id="splash"');
+      const root = html.indexOf('<div id="root">'), words = html.indexOf('<main id="cw-page"');
+      expect(root, path).toBeGreaterThan(0);
+      expect(words, path).toBeGreaterThan(root);
+      expect(html.indexOf('</main>'), path).toBeLessThan(html.indexOf('</body>'));
+    }
+  });
+
+  it('keeps the loading screen on section pages, with the words under it', async () => {
+    const { html } = await page('/hymns');
     const root = html.indexOf('<div id="root">'), splash = html.indexOf('id="splash"'), words = html.indexOf('<main id="cw-page"');
     expect(root).toBeLessThan(splash);
     expect(splash).toBeLessThan(words);
-    expect(html.indexOf('</main>')).toBeLessThan(html.indexOf('</body>'));
   });
 
   it('cannot be broken by what a parish or article contains', async () => {

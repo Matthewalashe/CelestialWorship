@@ -88,7 +88,8 @@ function shouldSplash(): boolean {
   if (splashShown) return false;
   try {
     if (new URLSearchParams(window.location.search).has('splash')) return true;
-    if (/^\/(display|control)(\/|$)/.test(window.location.pathname) || navigator.webdriver) return false;
+    // Someone arriving at a hymn or a chapter from a link or a search came for it, not for a welcome
+    if (!/^\/(today)?$/.test(window.location.pathname) || navigator.webdriver) return false;
     return !sessionStorage.getItem(SPLASH_KEY);
   } catch {
     return false;

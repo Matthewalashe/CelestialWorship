@@ -37,3 +37,5 @@ scripts/i18n-strings.json
 
 # TypeScript
 tsconfig.tsbuildinfo
+# Written by scripts/build-hymn-pages.mjs on every build
+public/data/hymns/

@@ -37,6 +37,8 @@ export interface Meta {
   trail?: [string, string][];
   /** The page's own words, as plain HTML, shown until the app draws over them */
   body?: string;
+  /** A page someone came to read (a hymn, a chapter): its words show at once, with no loading screen over them */
+  reading?: boolean;
 }
 
 export const esc = (s: string) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -159,7 +161,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
       if (!a) return null;
       const description = clip(a.summary || plain(a.body));
       return {
-        title: a.title, description, kind: 'Article', type: 'article', trail: [['Articles', '/articles'], [a.title, url.pathname]],
+        title: a.title, description, kind: 'Article', type: 'article', reading: true, trail: [['Articles', '/articles'], [a.title, url.pathname]],
         jsonLd: [{ '@context': 'https://schema.org', '@type': 'Article', headline: a.title, description, datePublished: a.published_at, author: { '@type': 'Person', name: a.author_name }, publisher: { '@type': 'Organization', name: SITE } }],
         image: `${origin}/api/og?${new URLSearchParams({ title: a.title, sub: `by ${a.author_name}`, kind: 'Article' })}`,
         body: `<article><h1>${esc(a.title)}</h1><p>By ${esc(a.author_name)}</p>${String(a.body ?? '').split(/\n{2,}/).map(p => `<p>${esc(plain(p))}</p>`).join('')}</article>`,
@@ -189,7 +191,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
       return {
         title: `${p.name}${p.city ? `, ${p.city}` : ''}`,
         description: clip(`${what}${where ? ` in ${where}` : ''}${p.shepherd_name ? `. Shepherd: ${p.shepherd_name}` : ''}. Address, services, events and livestreams.`),
-        kind: p.kind === 'ministry' ? 'Ministry' : 'Parish', image: p.cover_url || undefined,
+        kind: p.kind === 'ministry' ? 'Ministry' : 'Parish', image: p.cover_url || undefined, reading: true,
         trail: [['Parishes', '/directory'], [p.name, url.pathname]],
         jsonLd: [{ '@context': 'https://schema.org', '@type': 'Church', name: p.name, address: { '@type': 'PostalAddress', streetAddress: p.address || undefined, addressLocality: p.city || undefined, addressRegion: p.state_region || undefined, addressCountry: p.country || undefined }, ...(p.latitude && p.longitude ? { geo: { '@type': 'GeoCoordinates', latitude: p.latitude, longitude: p.longitude } } : {}) }],
         body: `<h1>${esc(p.name)}</h1><p>${esc(what)}${where ? ` in ${esc(where)}` : ''}.</p>${p.address ? `<p>Address: ${esc(p.address)}</p>` : ''}${p.shepherd_name ? `<p>Shepherd: ${esc(p.shepherd_name)}</p>` : ''}<p>${link('/directory', 'All parishes')}</p>`,
@@ -224,7 +226,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
       return {
         title: `CCC Hymn ${h.number}: ${name}`,
         description: clip(`${lines.slice(0, 2).join(' ')}${english.length ? ` · ${english.slice(0, 2).join(' ')}` : ''}. Celestial Church of Christ hymn ${h.number}, lyrics in Yorùbá and English${section}.`),
-        kind: `Hymn ${h.number}`,
+        kind: `Hymn ${h.number}`, reading: true,
         trail: [['CCC Hymnal', '/hymns'], [`Hymn ${h.number}`, url.pathname]],
         jsonLd: [{ '@context': 'https://schema.org', '@type': 'MusicComposition', name: `CCC Hymn ${h.number}: ${n.yoruba}`, alternateName: n.english || undefined, inLanguage: ['yo', 'en'], genre: 'Hymn', isPartOf: { '@type': 'CreativeWork', name: 'Celestial Church of Christ Hymnal' }, lyrics: { '@type': 'CreativeWork', text: [...lines, ...english].join('\n') } }],
         image: `${origin}/api/og?${new URLSearchParams({ title: n.yoruba || `Hymn ${h.number}`, sub: n.english, kind: `CCC Hymn ${h.number}` })}`,
@@ -236,7 +238,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
       const s = await data(origin, `stories/${id}.json`);
       if (!s?.title) return null;
       return {
-        title: `${s.title}: a Bible story for children`, description: clip(s.paragraphs?.[0] ?? ''), kind: `Story ${s.number ?? ''}`.trim(), type: 'article',
+        title: `${s.title}: a Bible story for children`, description: clip(s.paragraphs?.[0] ?? ''), kind: `Story ${s.number ?? ''}`.trim(), type: 'article', reading: true,
         trail: [['Bible stories', '/stories'], [s.title, url.pathname]],
         image: s.image?.src ? `${origin}${s.image.src}` : undefined,
         jsonLd: [{ '@context': 'https://schema.org', '@type': 'Article', headline: s.title, audience: { '@type': 'PeopleAudience', suggestedMaxAge: 12 }, publisher: { '@type': 'Organization', name: SITE } }],
@@ -259,7 +261,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
       return {
         title: `${ref} KJV and Yorùbá Bible`,
         description: clip(first ? `${ref}:1 “${first}” Read ${ref} in the King James Version and in Yorùbá.` : `Read ${ref} in the King James Version and in Yorùbá.`),
-        kind: 'Holy Bible', trail: [['Holy Bible', '/bible'], [ref, url.pathname]],
+        kind: 'Holy Bible', trail: [['Holy Bible', '/bible'], [ref, url.pathname]], reading: true,
         image: `${origin}/api/og?${new URLSearchParams({ title: ref, sub: clip(first, 120), kind: 'Holy Bible' })}`,
         body: `<article><h1>${esc(ref)} (King James Version)</h1>${e.map((v: any) => `<p><sup>${esc(v.verse)}</sup> ${esc(v.text)}</p>`).join('')}${y.length ? `<h2 lang="yo">${esc(ref)} ní Yorùbá</h2>${y.map((v: any) => `<p lang="yo"><sup>${esc(v.verse)}</sup> ${esc(v.text)}</p>`).join('')}` : ''}</article><p>${prevRef ? link(prevRef, `${book.name} ${chapter - 1}`) : ''} ${link('/bible', 'All books')} ${nextRef ? link(nextRef, `${book.name} ${chapter + 1}`) : ''}</p>`,
       };
@@ -272,7 +274,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
       return {
         title: `${s.displayName}: Order of Service`,
         description: clip(`The order of the ${s.displayName}${when ? ` (${when})` : ''} of the ${CHURCH}, step by step, with hymns and readings.`),
-        kind: 'Order of Service', trail: [['Order of Service', '/services'], [s.displayName, url.pathname]],
+        kind: 'Order of Service', trail: [['Order of Service', '/services'], [s.displayName, url.pathname]], reading: true,
         jsonLd: [{ '@context': 'https://schema.org', '@type': 'HowTo', name: `${s.displayName}: Order of Service`, step: steps.slice(0, 60).map((t: string, i: number) => ({ '@type': 'HowToStep', position: i + 1, text: t })) }],
         body: `<article><h1>${esc(s.displayName)}: Order of Service</h1>${when ? `<p>${esc(when)}</p>` : ''}${steps.length ? `<ol>${steps.map((t: string) => `<li>${t}</li>`).join('')}</ol>` : ''}</article><p>${link('/services', 'All services')}</p>`,
       };
@@ -313,10 +315,14 @@ export function inject(html: string, url: URL, m: Meta): string {
     .replace(/<meta (name|property)="(description|og:[a-z:]+|twitter:[a-z:]+)"[^>]*>\s*/g, '')
     .replace(/<link rel="canonical"[^>]*>\s*/, '')
     .replace('</head>', `    ${tags}\n  </head>`);
-  // The page's own words, under the splash, until the app draws over them
-  const body = `<main id="cw-page" style="max-width:720px;margin:0 auto;padding:24px 16px;font-family:system-ui,sans-serif;line-height:1.6">${m.body ?? `<h1>${esc(m.title)}</h1><p>${esc(m.description)}</p>`}${nav()}</main>`;
-  out = out.replace(/(<div id="root">[\s\S]*?<div id="splash"[\s\S]*?<\/div>)/, `$1\n      ${body}`);
-  return out;
+  // The page's own words, until the app draws over them: in plain view on a page someone came to read,
+  // under the loading screen elsewhere
+  const body = `<main id="cw-page" style="max-width:720px;margin:0 auto;padding:24px 16px;font-family:system-ui,sans-serif;line-height:1.6;color:#1A1A2E">${m.body ?? `<h1>${esc(m.title)}</h1><p>${esc(m.description)}</p>`}${nav()}</main>`;
+  if (m.reading) {
+    out = out.replace(/<div id="splash"[\s\S]*?<span class="splash-dots">[\s\S]*?<\/span>\s*<\/div>/, '');
+    return out.replace('<div id="root">', `<div id="root">\n      ${body}`);
+  }
+  return out.replace(/(<div id="root">[\s\S]*?<div id="splash"[\s\S]*?<span class="splash-dots">[\s\S]*?<\/span>\s*<\/div>)/, `$1\n      ${body}`);
 }
 
 /** Let Vercel serve the request as if there were no middleware */
