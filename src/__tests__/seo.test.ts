@@ -30,7 +30,8 @@ describe('every public page tells search engines what it is', () => {
   it('gives a hymn its real name and lyrics, never "null"', async () => {
     const { m, html } = await page('/hymns/234');
     expect(m!.title).toBe('CCC Hymn 234: Arakunrin o (Oh my brothers)');
-    expect(html).not.toMatch(/null|undefined/);
+    // What people and search engines read (the app's own data in the page may hold empty fields)
+    expect(html.replace(/<script>window\.__CW_[A-Z]+__=[\s\S]*?<\/script>/, '')).not.toMatch(/null|undefined/);
     expect(html).toContain('O ti gbemi Mimo bi?');
     expect(html).toContain('Art thou with Holy Spirit');
     expect(html).toContain('href="/hymns/235"');
@@ -123,6 +124,23 @@ describe('every public page tells search engines what it is', () => {
     expect(m!.description).toContain('457');
     expect(html).toContain('href="/hymns/1"');
     expect(head(html)).toContain(`<link rel="canonical" href="${ORIGIN}/" />`);
+  });
+
+  it('puts the hymn in the page for the app, safely', async () => {
+    const { m, html } = await page('/hymns/234');
+    expect(m!.screen).toBe('src/pages/HymnDetail.tsx');
+    const at = html.indexOf('window.__CW_HYMN__=');
+    expect(at).toBeGreaterThan(0);
+    const json = html.slice(at + 'window.__CW_HYMN__='.length, html.indexOf('</script>', at));
+    const d = JSON.parse(json);
+    expect(d.hymn.number).toBe(234);
+    expect(d.next).toBe(235);
+    const evil = mw.inject(INDEX, new URL(`${ORIGIN}/x`), { title: 't', description: 'd', inline: ['__X__', { a: '</script><script>alert(1)</script>' }] });
+    expect(evil).not.toContain('</script><script>alert(1)');
+  });
+
+  it('names the Bible book file in advance on an English chapter', async () => {
+    expect((await page('/bible/john/3')).html).toContain('<link rel="preload" as="fetch" href="/data/bible/en/John.json" crossorigin />');
   });
 
   it('uses no em dashes in what it writes', async () => {

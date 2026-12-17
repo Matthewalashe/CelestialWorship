@@ -89,16 +89,24 @@ async function fetchOneHymn(number: number): Promise<{ hymn: Hymn; prev: number 
   } catch { return null; }
 }
 
+/** The hymn the server put in the page (middleware.ts), when this is the one it was for */
+function hymnInPage(number: number): { number: number; hymn: Hymn; prev: number | null; next: number | null } | null {
+  const d = (window as unknown as { __CW_HYMN__?: { hymn?: { number?: number }; prev?: number | null; next?: number | null } }).__CW_HYMN__;
+  if (!d?.hymn || d.hymn.number !== number) return null;
+  try { return { number, hymn: normalizeHymn(d.hymn), prev: d.prev ?? null, next: d.next ?? null }; } catch { return null; }
+}
+
 export function useHymn(number: number) {
   const { hymns, loading, error } = useHymns();
-  const [single, setSingle] = useState<{ number: number; hymn: Hymn; prev: number | null; next: number | null } | null>(null);
+  const [single, setSingle] = useState<{ number: number; hymn: Hymn; prev: number | null; next: number | null } | null>(() => hymnInPage(number));
   const haveAll = hymns.length > 0;
 
   useEffect(() => {
-    if (haveAll) return;
+    if (haveAll || single?.number === number) return;
     let live = true;
     void fetchOneHymn(number).then(one => { if (live && one) setSingle({ number, ...one }); });
     return () => { live = false; };
+  // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [number, haveAll]);
 
   const { hymn, prevNumber, nextNumber } = useMemo(() => {

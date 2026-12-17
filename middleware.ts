@@ -39,6 +39,14 @@ export interface Meta {
   body?: string;
   /** A page someone came to read (a hymn, a chapter): its words show at once, with no loading screen over them */
   reading?: boolean;
+  /** The source file of the screen that shows this page, whose code the browser is told to fetch at once */
+  screen?: string;
+  /** Data the screen would otherwise fetch, put in the page: [global name, value] */
+  inline?: [string, unknown];
+  /** Data files the screen will fetch, named in advance */
+  preload?: string[];
+  /** Filled in from the build's manifest */
+  screenFiles?: string[];
 }
 
 export const esc = (s: string) => String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
@@ -94,12 +102,27 @@ async function rest(path: string): Promise<any[]> {
 const cache = new Map<string, Promise<any>>();
 function data(origin: string, path: string): Promise<any> {
   if (!cache.has(path)) {
-    const p = fetch(`${origin}/data/${path}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
+    const p = fetch(path.startsWith('../') ? `${origin}/${path.slice(3)}` : `${origin}/data/${path}`).then(r => (r.ok ? r.json() : null)).catch(() => null);
     cache.set(path, p);
     void p.then(v => { if (v === null) cache.delete(path); });
   }
   return cache.get(path)!;
 }
+/** The build's list of which code files each screen needs (vite's asset-manifest.json) */
+async function screenFiles(origin: string, screen: string): Promise<string[]> {
+  const manifest = await data(origin, '../asset-manifest.json');
+  if (!manifest?.[screen]) return [];
+  const seen = new Set<string>();
+  const walk = (key: string) => {
+    const chunk = manifest[key];
+    if (!chunk || seen.has(chunk.file)) return;
+    seen.add(chunk.file);
+    (chunk.imports ?? []).forEach(walk);
+  };
+  walk(screen);
+  return [...seen].map(f => `/${f}`);
+}
+
 const hymnList = async (origin: string): Promise<any[]> => { const d = await data(origin, 'hymns.json'); return Array.isArray(d) ? d : d?.hymns ?? []; };
 const serviceList = async (origin: string): Promise<any[]> => { const d = await data(origin, 'services.json'); return Array.isArray(d) ? d : d?.services ?? []; };
 
@@ -161,7 +184,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
       if (!a) return null;
       const description = clip(a.summary || plain(a.body));
       return {
-        title: a.title, description, kind: 'Article', type: 'article', reading: true, trail: [['Articles', '/articles'], [a.title, url.pathname]],
+        title: a.title, description, kind: 'Article', type: 'article', reading: true, screen: 'src/pages/ArticleDetail.tsx', trail: [['Articles', '/articles'], [a.title, url.pathname]],
         jsonLd: [{ '@context': 'https://schema.org', '@type': 'Article', headline: a.title, description, datePublished: a.published_at, author: { '@type': 'Person', name: a.author_name }, publisher: { '@type': 'Organization', name: SITE } }],
         image: `${origin}/api/og?${new URLSearchParams({ title: a.title, sub: `by ${a.author_name}`, kind: 'Article' })}`,
         body: `<article><h1>${esc(a.title)}</h1><p>By ${esc(a.author_name)}</p>${String(a.body ?? '').split(/\n{2,}/).map(p => `<p>${esc(plain(p))}</p>`).join('')}</article>`,
@@ -191,7 +214,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
       return {
         title: `${p.name}${p.city ? `, ${p.city}` : ''}`,
         description: clip(`${what}${where ? ` in ${where}` : ''}${p.shepherd_name ? `. Shepherd: ${p.shepherd_name}` : ''}. Address, services, events and livestreams.`),
-        kind: p.kind === 'ministry' ? 'Ministry' : 'Parish', image: p.cover_url || undefined, reading: true,
+        kind: p.kind === 'ministry' ? 'Ministry' : 'Parish', image: p.cover_url || undefined, reading: true, screen: 'src/pages/ParishPage.tsx',
         trail: [['Parishes', '/directory'], [p.name, url.pathname]],
         jsonLd: [{ '@context': 'https://schema.org', '@type': 'Church', name: p.name, address: { '@type': 'PostalAddress', streetAddress: p.address || undefined, addressLocality: p.city || undefined, addressRegion: p.state_region || undefined, addressCountry: p.country || undefined }, ...(p.latitude && p.longitude ? { geo: { '@type': 'GeoCoordinates', latitude: p.latitude, longitude: p.longitude } } : {}) }],
         body: `<h1>${esc(p.name)}</h1><p>${esc(what)}${where ? ` in ${esc(where)}` : ''}.</p>${p.address ? `<p>Address: ${esc(p.address)}</p>` : ''}${p.shepherd_name ? `<p>Shepherd: ${esc(p.shepherd_name)}</p>` : ''}<p>${link('/directory', 'All parishes')}</p>`,
@@ -226,7 +249,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
       return {
         title: `CCC Hymn ${h.number}: ${name}`,
         description: clip(`${lines.slice(0, 2).join(' ')}${english.length ? ` · ${english.slice(0, 2).join(' ')}` : ''}. Celestial Church of Christ hymn ${h.number}, lyrics in Yorùbá and English${section}.`),
-        kind: `Hymn ${h.number}`, reading: true,
+        kind: `Hymn ${h.number}`, reading: true, screen: 'src/pages/HymnDetail.tsx', inline: ['__CW_HYMN__', { hymn: h, prev: prev?.number ?? null, next: next?.number ?? null }],
         trail: [['CCC Hymnal', '/hymns'], [`Hymn ${h.number}`, url.pathname]],
         jsonLd: [{ '@context': 'https://schema.org', '@type': 'MusicComposition', name: `CCC Hymn ${h.number}: ${n.yoruba}`, alternateName: n.english || undefined, inLanguage: ['yo', 'en'], genre: 'Hymn', isPartOf: { '@type': 'CreativeWork', name: 'Celestial Church of Christ Hymnal' }, lyrics: { '@type': 'CreativeWork', text: [...lines, ...english].join('\n') } }],
         image: `${origin}/api/og?${new URLSearchParams({ title: n.yoruba || `Hymn ${h.number}`, sub: n.english, kind: `CCC Hymn ${h.number}` })}`,
@@ -238,7 +261,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
       const s = await data(origin, `stories/${id}.json`);
       if (!s?.title) return null;
       return {
-        title: `${s.title}: a Bible story for children`, description: clip(s.paragraphs?.[0] ?? ''), kind: `Story ${s.number ?? ''}`.trim(), type: 'article', reading: true,
+        title: `${s.title}: a Bible story for children`, description: clip(s.paragraphs?.[0] ?? ''), kind: `Story ${s.number ?? ''}`.trim(), type: 'article', reading: true, screen: 'src/pages/StoryDetail.tsx',
         trail: [['Bible stories', '/stories'], [s.title, url.pathname]],
         image: s.image?.src ? `${origin}${s.image.src}` : undefined,
         jsonLd: [{ '@context': 'https://schema.org', '@type': 'Article', headline: s.title, audience: { '@type': 'PeopleAudience', suggestedMaxAge: 12 }, publisher: { '@type': 'Organization', name: SITE } }],
@@ -261,7 +284,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
       return {
         title: `${ref} KJV and Yorùbá Bible`,
         description: clip(first ? `${ref}:1 “${first}” Read ${ref} in the King James Version and in Yorùbá.` : `Read ${ref} in the King James Version and in Yorùbá.`),
-        kind: 'Holy Bible', trail: [['Holy Bible', '/bible'], [ref, url.pathname]], reading: true,
+        kind: 'Holy Bible', trail: [['Holy Bible', '/bible'], [ref, url.pathname]], reading: true, screen: 'src/pages/BibleChapter.tsx', preload: url.searchParams.get('lang') ? [] : [`/data/bible/en/${file}`],
         image: `${origin}/api/og?${new URLSearchParams({ title: ref, sub: clip(first, 120), kind: 'Holy Bible' })}`,
         body: `<article><h1>${esc(ref)} (King James Version)</h1>${e.map((v: any) => `<p><sup>${esc(v.verse)}</sup> ${esc(v.text)}</p>`).join('')}${y.length ? `<h2 lang="yo">${esc(ref)} ní Yorùbá</h2>${y.map((v: any) => `<p lang="yo"><sup>${esc(v.verse)}</sup> ${esc(v.text)}</p>`).join('')}` : ''}</article><p>${prevRef ? link(prevRef, `${book.name} ${chapter - 1}`) : ''} ${link('/bible', 'All books')} ${nextRef ? link(nextRef, `${book.name} ${chapter + 1}`) : ''}</p>`,
       };
@@ -274,7 +297,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
       return {
         title: `${s.displayName}: Order of Service`,
         description: clip(`The order of the ${s.displayName}${when ? ` (${when})` : ''} of the ${CHURCH}, step by step, with hymns and readings.`),
-        kind: 'Order of Service', trail: [['Order of Service', '/services'], [s.displayName, url.pathname]], reading: true,
+        kind: 'Order of Service', trail: [['Order of Service', '/services'], [s.displayName, url.pathname]], reading: true, screen: 'src/pages/ServiceDetail.tsx',
         jsonLd: [{ '@context': 'https://schema.org', '@type': 'HowTo', name: `${s.displayName}: Order of Service`, step: steps.slice(0, 60).map((t: string, i: number) => ({ '@type': 'HowToStep', position: i + 1, text: t })) }],
         body: `<article><h1>${esc(s.displayName)}: Order of Service</h1>${when ? `<p>${esc(when)}</p>` : ''}${steps.length ? `<ol>${steps.map((t: string) => `<li>${t}</li>`).join('')}</ol>` : ''}</article><p>${link('/services', 'All services')}</p>`,
       };
@@ -308,6 +331,9 @@ export function inject(html: string, url: URL, m: Meta): string {
     `<meta name="twitter:description" content="${esc(m.description)}" />`,
     `<meta name="twitter:image" content="${esc(image)}" />`,
     ...ld.map(x => `<script type="application/ld+json">${JSON.stringify(x).replace(/</g, '\\u003c')}</script>`),
+    ...(m.preload ?? []).map(href => `<link rel="preload" as="fetch" href="${esc(href)}" crossorigin />`),
+    ...(m.screenFiles ?? []).map(href => `<link rel="modulepreload" crossorigin href="${esc(href)}" />`),
+    m.inline ? `<script>window.${m.inline[0]}=${JSON.stringify(m.inline[1]).replace(/</g, '\\u003c').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029')}</script>` : '',
   ].join('\n    ');
   // Replace the defaults in index.html
   let out = html
@@ -342,6 +368,7 @@ export default async function middleware(request: Request): Promise<Response> {
   let meta: Meta | null = null;
   try { meta = await metaFor(url); } catch { meta = null; }
   if (!meta) return passThrough();
+  if (meta.screen) meta.screenFiles = await screenFiles(url.origin, meta.screen).catch(() => []);
   return new Response(inject(html, url, meta), {
     status: 200,
     headers: {

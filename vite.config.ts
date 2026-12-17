@@ -28,6 +28,8 @@ const BUILD = new Date().toISOString().slice(0, 16).replace(/-/g, '.').replace('
 
 export default defineConfig({
   define: { __BUILD__: JSON.stringify(BUILD) },
+  // Read by middleware.ts, which names a screen's code in the page so it downloads alongside the app's own
+  build: { manifest: 'asset-manifest.json' },
   plugins: [
     react(),
     tailwindcss(),
@@ -48,7 +50,7 @@ export default defineConfig({
         globPatterns: ['**/*.{js,css,html,ico,png,svg,json,woff2}'],
         // Bible books (~13 MB) and story pages are cached as they are read, not at install time
         // The sharing image and the map games' data aren't needed to start the app
-        globIgnores: ['**/data/hymns/**', '**/google*.html', '**/data/bible/**', '**/data/stories/bs-*.json', '**/data/stories/cl-*.json', '**/data/maps/**', '**/og-image.png', '**/i18n/**', '**/data/parishes_listed.json', '**/screenshots/**', '**/data/stories/*/bs-*.json', '**/assets/LeafletMap-*', '**/assets/LeafletAtlas-*', '**/assets/leaflet-*', '**/assets/MapGames-*', '**/data/maps/countries.json', '**/symbols/**', '**/tiles/**', '**/backgrounds/**', '**/assets/GoLive-*', '**/assets/JoinStudio-*', '**/assets/livekit-*', '**/emblem.png', '**/leaders/**', '**/assets/Admin-*'], // the map code: maps need the internet anyway
+        globIgnores: ['**/asset-manifest.json', '**/data/hymns/**', '**/google*.html', '**/data/bible/**', '**/data/stories/bs-*.json', '**/data/stories/cl-*.json', '**/data/maps/**', '**/og-image.png', '**/i18n/**', '**/data/parishes_listed.json', '**/screenshots/**', '**/data/stories/*/bs-*.json', '**/assets/LeafletMap-*', '**/assets/LeafletAtlas-*', '**/assets/leaflet-*', '**/assets/MapGames-*', '**/data/maps/countries.json', '**/symbols/**', '**/tiles/**', '**/backgrounds/**', '**/assets/GoLive-*', '**/assets/JoinStudio-*', '**/assets/livekit-*', '**/emblem.png', '**/leaders/**', '**/assets/Admin-*'], // the map code: maps need the internet anyway
         maximumFileSizeToCacheInBytes: 5 * 1024 * 1024, // 5MB
         navigateFallback: '/index.html',
         navigateFallbackDenylist: [/^\/data\//],
