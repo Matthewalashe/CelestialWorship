@@ -14,7 +14,6 @@ Disallow: /join-studio/
 Disallow: /notes
 Disallow: /suggestions
 Disallow: /signin
-Disallow: /welcome
 Disallow: /space
 Disallow: /join/
 Disallow: /roster/

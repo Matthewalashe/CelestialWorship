@@ -9,6 +9,7 @@
 
 export const config = {
   matcher: [
+    '/',
     '/articles/:id', '/live/:id', '/hymns/:number', '/stories/:id', '/directory/:id', '/bible/:book/:chapter',
     '/services/:id', '/lessons/:date', '/people/:id',
     '/library', '/structure', '/directory', '/install', '/today', '/lessons', '/christmas',
@@ -138,6 +139,13 @@ async function staticBody(origin: string, path: string, m: Meta): Promise<string
 export async function metaFor(url: URL): Promise<Meta | null> {
   const parts = url.pathname.split('/').filter(Boolean).map(decodeURIComponent);
   const origin = url.origin;
+  if (parts.length === 0) {
+    const m: Meta = { title: 'CCC Hymnal, Bible, Order of Service and devotion', description: `Free app for the ${CHURCH}: all 457 CCC hymns in Yorùbá and English, the Bible in English, Yorùbá and French, the Order of Service, daily devotion and parishes worldwide. Works offline.`, kind: SITE };
+    const hymns = (await hymnList(origin)).slice(0, 40);
+    const body = `<h1>${SITE}: ${esc(m.title)}</h1><p>${esc(m.description)}</p>`
+      + `<h2>Popular hymns</h2>${list(hymns.map(h => { const n = hymnNames(h); return link(`/hymns/${h.number}`, `Hymn ${h.number}: ${n.yoruba}`); }))}<p>${link('/hymns', 'All 457 hymns')}</p>`;
+    return { ...m, jsonLd: [{ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE, url: `${origin}/` }], body };
+  }
   if (parts.length === 1) {
     const m = STATIC[`/${parts[0]}`];
     return m ? { ...m, trail: [[m.kind ?? m.title, `/${parts[0]}`]], body: await staticBody(origin, `/${parts[0]}`, m) } : null;
@@ -276,7 +284,7 @@ export async function metaFor(url: URL): Promise<Meta | null> {
 }
 
 export function inject(html: string, url: URL, m: Meta): string {
-  const title = `${m.title} | ${SITE}`;
+  const title = url.pathname === '/' ? `${SITE}: ${m.title}` : `${m.title} | ${SITE}`;
   const image = m.image ?? `${url.origin}/api/og?${new URLSearchParams({ title: m.title, sub: clip(m.description, 110), kind: m.kind ?? SITE })}`;
   const canonical = `${url.origin}${url.pathname}`;
   const crumbs = m.trail?.length ? [{ '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: [[SITE, '/'], ...m.trail].map(([name, path], i) => ({ '@type': 'ListItem', position: i + 1, name, item: `${url.origin}${path}` })) }] : [];

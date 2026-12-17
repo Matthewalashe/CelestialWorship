@@ -1,5 +1,5 @@
 import { useState, useEffect, useMemo } from 'react';
-import { Link, Navigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 import { BookOpen, Music, Bird, ChevronRight, Radio, Clock, Gift } from 'lucide-react';
 import { daysUntil, isChristmasSeason, nextChristmas } from '../lib/christmas';
 import { useLessons } from '../hooks/useLessons';
@@ -9,7 +9,7 @@ import { useParishes } from '../hooks/useParishes';
 import { useReadingProgress } from '../hooks/useProgress';
 import { hasOnboarded } from '../hooks/useProfile';
 import { usePageTitle } from '../hooks/usePageTitle';
-import { useT, tr, trf } from '../i18n';
+import { useT, tr, trf, setUILanguage, UI_LANGUAGES, type UILanguage } from '../i18n';
 import { getServiceScheduleForDate, formatDate, toISODate, formatServiceTime, hourlyPrayersForDate } from '../utils/dateUtils';
 import { getLiturgicalExclamation, getLiturgicalSeason } from '../utils/liturgical';
 import { churchObservances } from '../utils/churchCalendar';
@@ -91,7 +91,7 @@ export default function Home() {
   const minutesNow = hour * 60 + today.getMinutes();
   const next = schedule.find(s => s.hour * 60 + s.minute >= minutesNow - 30) ?? schedule[0];
 
-  if (!hasOnboarded()) return <Navigate to="/welcome" replace />;
+  const firstVisit = !hasOnboarded();
 
   // Something to pick up again, when there is no devotion in progress
   const resume = progress.last
@@ -110,6 +110,23 @@ export default function Home() {
           <h1 className="text-[2rem] leading-tight font-[Outfit] font-bold tracking-tight mt-1" style={{ color: 'var(--color-text-primary)' }}>{greeting}</h1>
         </div>
       </header>
+
+      {/* A first visit: what the app is, the language, and setting it up, without leaving the page */}
+      {firstVisit && (
+        <section className="rounded-3xl border p-5 space-y-4" style={{ backgroundColor: 'var(--color-bg-card)', borderColor: 'var(--color-border)' }}>
+          <div>
+            <h2 className="text-xl font-bold font-[Outfit]" style={{ color: 'var(--color-text-primary)' }}>{t('onboarding.welcomeTitle')}</h2>
+            <p className="text-sm mt-1 leading-relaxed" style={{ color: 'var(--color-text-secondary)' }}>{t('onboarding.welcomeBody')}</p>
+          </div>
+          <div className="flex flex-wrap gap-2" role="group" aria-label={tr('Language')}>
+            {UI_LANGUAGES.filter(l => !l.beta).map(({ id, name }) => (
+              <button key={id} onClick={() => setUILanguage(id as UILanguage)} aria-pressed={lang === id} className="px-4 py-1.5 rounded-full text-sm font-semibold border"
+                      style={lang === id ? { backgroundColor: 'var(--color-accent-brand)', color: 'var(--color-text-on-accent)', borderColor: 'transparent' } : { borderColor: 'var(--color-border)', color: 'var(--color-text-secondary)' }}>{name}</button>
+            ))}
+          </div>
+          <Link to="/welcome" className="btn-primary flex items-center justify-center gap-2 w-full py-3 rounded-2xl text-sm font-semibold">{tr('Set up the app')} <ChevronRight size={16} aria-hidden /></Link>
+        </section>
+      )}
 
       {/* The one thing to do */}
       <section className="space-y-3">

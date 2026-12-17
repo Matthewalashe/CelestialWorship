@@ -107,6 +107,14 @@ describe('every public page tells search engines what it is', () => {
     for (const s of ['href="/hymns/851"', 'href="/hymns/909"', 'href="/bible/luke/2"', 'Imeko', 'href="/services/end_of_year"']) expect(html).toContain(s);
   });
 
+  it('gives the homepage its own description and links into the app', async () => {
+    const { m, html } = await page('/');
+    expect(html).toContain('<title>CelestialWorship: CCC Hymnal, Bible, Order of Service and devotion</title>');
+    expect(m!.description).toContain('457');
+    expect(html).toContain('href="/hymns/1"');
+    expect(head(html)).toContain(`<link rel="canonical" href="${ORIGIN}/" />`);
+  });
+
   it('uses no em dashes in what it writes', async () => {
     for (const path of ['/hymns/234', '/stories/bs-01', '/services/morning_service', '/events', '/stories', '/directory']) {
       const { m } = await page(path);
