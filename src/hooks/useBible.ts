@@ -92,7 +92,15 @@ export function preferredBibleVersion(): string {
  * Load a chapter in a version. Resolves to null when the version doesn't have it
  * (e.g. a chapter of the 1900 text still being proofread).
  */
+/** Chapters already here, so a screen can show one on its first drawing */
+const loadedChapters = new Map<string, BibleChapterData>();
+const chapterKey = (book: string, chapter: number, versionId: string) => `${versionId}:${book}:${chapter}`;
+
 export function loadChapter(book: string, chapter: number, versionId: string = 'en'): Promise<BibleChapterData | null> {
+  return loadChapterFresh(book, chapter, versionId).then(r => { if (r) loadedChapters.set(chapterKey(book, chapter, versionId), r); return r; });
+}
+
+function loadChapterFresh(book: string, chapter: number, versionId: string): Promise<BibleChapterData | null> {
   const version = getBibleVersion(versionId);
   if (version.source.kind === 'local') {
     return loadLocalChapter(version as any, book, chapter);
@@ -109,13 +117,15 @@ export function loadChapter(book: string, chapter: number, versionId: string = '
 }
 
 export function useBible(book: string, chapter: number, versionId: string = 'en') {
-  const [data, setData] = useState<BibleChapterData | null>(null);
-  const [loading, setLoading] = useState(true);
+  const [data, setData] = useState<BibleChapterData | null>(() => loadedChapters.get(chapterKey(book, chapter, versionId)) ?? null);
+  const [loading, setLoading] = useState(() => !loadedChapters.has(chapterKey(book, chapter, versionId)));
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!book || !chapter) return;
     let cancelled = false;
+    const have = loadedChapters.get(chapterKey(book, chapter, versionId));
+    if (have) { setData(have); setLoading(false); setError(null); return; }
     setLoading(true);
     setError(null);
     loadChapter(book, chapter, versionId)

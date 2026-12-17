@@ -6,7 +6,7 @@ import { AuthProvider } from './hooks/useAuth'
 import { ReaderProvider } from './hooks/useReader'
 import { MusicProvider } from './hooks/useMusic'
 import ScrollToTop from './components/ScrollToTop'
-import App from './App'
+import App, { readyForPage } from './App'
 import './index.css'
 import { reportError, startSession, useScreenViews } from './hooks/useAnalytics'
 import { useLanguageVersion } from './i18n'
@@ -32,7 +32,13 @@ function Localised() {
 }
 
 // On the old address the page moves to celestialworship.online first, bringing the reader's things with it
-settleHome().then(leaving => { if (!leaving) render() })
+settleHome().then(async leaving => {
+  if (leaving) return
+  if (document.getElementById('cw-page')) {
+    await Promise.race([readyForPage(window.location.pathname), new Promise(done => setTimeout(done, 6000))])
+  }
+  render()
+})
 
 function render() {
   ReactDOM.createRoot(document.getElementById('root') as HTMLElement).render(

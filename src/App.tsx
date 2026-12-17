@@ -17,17 +17,30 @@ function Start() {
   return useIsDesktop() ? <Studio /> : <Home />;
 }
 
+/**
+ * A screen loaded when first wanted, like React.lazy, but drawn straight away once its code is here: no loading
+ * placeholder flashes over a page the server already sent with its words.
+ */
+function readingScreen<P extends object>(load: () => Promise<{ default: React.ComponentType<P> }>) {
+  let ready: React.ComponentType<P> | null = null;
+  const fetchIt = () => load().then(m => { ready = m.default; return m; });
+  const Lazy = React.lazy(fetchIt);
+  const Screen = (props: P) => (ready ? React.createElement(ready, props) : React.createElement(Lazy as unknown as React.ComponentType<P>, props));
+  Screen.preload = () => fetchIt().then(() => {});
+  return Screen;
+}
+
 // Lazy loading pages
 const Home = React.lazy(() => import('./pages/Home'));
 const Studio = React.lazy(() => import('./pages/Studio'));
 const Services = React.lazy(() => import('./pages/Services'));
-const ServiceDetail = React.lazy(() => import('./pages/ServiceDetail'));
+const ServiceDetail = readingScreen(() => import('./pages/ServiceDetail'));
 const Hymns = React.lazy(() => import('./pages/Hymns'));
-const HymnDetail = React.lazy(() => import('./pages/HymnDetail'));
+const HymnDetail = readingScreen(() => import('./pages/HymnDetail'));
 const Lessons = React.lazy(() => import('./pages/Lessons'));
 const LessonDetail = React.lazy(() => import('./pages/LessonDetail'));
 const Bible = React.lazy(() => import('./pages/Bible'));
-const BibleChapter = React.lazy(() => import('./pages/BibleChapter'));
+const BibleChapter = readingScreen(() => import('./pages/BibleChapter'));
 const Devotion = React.lazy(() => import('./pages/Devotion'));
 const Suggestions = React.lazy(() => import('./pages/Suggestions'));
 const Display = React.lazy(() => import('./pages/Display'));
@@ -40,11 +53,11 @@ const Profile = React.lazy(() => import('./pages/Profile'));
 const OurChurch = React.lazy(() => import('./pages/OurChurch'));
 const PrayerRequests = React.lazy(() => import('./pages/PrayerRequests'));
 const Articles = React.lazy(() => import('./pages/Articles'));
-const ArticleDetail = React.lazy(() => import('./pages/ArticleDetail'));
+const ArticleDetail = readingScreen(() => import('./pages/ArticleDetail'));
 const ArticleEditor = React.lazy(() => import('./pages/ArticleEditor'));
 const Events = React.lazy(() => import('./pages/Events'));
 const Directory = React.lazy(() => import('./pages/Directory'));
-const ParishPage = React.lazy(() => import('./pages/ParishPage'));
+const ParishPage = readingScreen(() => import('./pages/ParishPage'));
 const ParishAdmin = React.lazy(() => import('./pages/ParishAdmin'));
 const Give = React.lazy(() => import('./pages/Give'));
 const Live = React.lazy(() => import('./pages/Live'));
@@ -61,7 +74,7 @@ const JoinSpace = React.lazy(() => import('./pages/JoinSpace'));
 const SharedRoster = React.lazy(() => import('./pages/Shared').then(m => ({ default: m.SharedRoster })));
 const SharedPost = React.lazy(() => import('./pages/Shared').then(m => ({ default: m.SharedPost })));
 const Stories = React.lazy(() => import('./pages/Stories'));
-const StoryDetail = React.lazy(() => import('./pages/StoryDetail'));
+const StoryDetail = readingScreen(() => import('./pages/StoryDetail'));
 const MapGames = React.lazy(() => import('./pages/MapGames'));
 const Moderate = React.lazy(() => import('./pages/Moderate'));
 const Admin = React.lazy(() => import('./pages/Admin'));
@@ -178,6 +191,28 @@ function App() {
       {!['localhost', '127.0.0.1'].includes(window.location.hostname) && <SpeedInsights />}
     </ErrorBoundary>
   );
+}
+
+/**
+ * On a page the server sent with its words (middleware.ts), fetch the screen that shows it, and its data,
+ * before the app first draws: the words stay on screen until the app can show the same page.
+ */
+export async function readyForPage(path: string): Promise<void> {
+  const [section, id, extra] = path.split('/').filter(Boolean);
+  const waits: Promise<unknown>[] = [];
+  if (section === 'hymns' && id) waits.push(HymnDetail.preload());
+  else if (section === 'bible' && id && extra) {
+    waits.push(BibleChapter.preload());
+    waits.push(import('./hooks/useBible').then(async ({ loadChapter, preferredBibleVersion }) => {
+      const { BIBLE_BOOKS } = await import('./data/bibleBooks');
+      const book = BIBLE_BOOKS.find(b => b.name.toLowerCase().replace(/\s+/g, '-') === id.toLowerCase());
+      if (book) await loadChapter(book.name, Number(extra), new URLSearchParams(window.location.search).get('lang') || preferredBibleVersion());
+    }));
+  } else if (section === 'services' && id) waits.push(ServiceDetail.preload());
+  else if (section === 'stories' && id) waits.push(StoryDetail.preload());
+  else if (section === 'directory' && id) waits.push(ParishPage.preload());
+  else if (section === 'articles' && id && id !== 'write') waits.push(ArticleDetail.preload());
+  await Promise.all(waits.map(w => w.catch(() => {})));
 }
 
 export default App;
