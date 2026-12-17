@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../lib/db';
 
 /**
  * Anonymous usage counts and error reports. Events are batched and sent every few
@@ -40,7 +40,8 @@ function flush() {
   timer = null;
   if (!queue.length || !navigator.onLine) return;
   const batch = queue.splice(0, MAX_BATCH);
-  supabase.from('analytics_events').insert(batch).then(() => {}, () => {});
+  // Counted once the database code is here; nothing on screen waits for it
+  db().then(sb => sb.from('analytics_events').insert(batch)).then(() => {}, () => {});
   if (queue.length) timer = setTimeout(flush, FLUSH_MS);
 }
 

@@ -1,4 +1,4 @@
-import { supabase } from '../supabase';
+import { db } from './db';
 import { raise, BackendError } from './backend';
 import { trackEvent } from '../hooks/useAnalytics';
 
@@ -9,14 +9,14 @@ import { trackEvent } from '../hooks/useAnalytics';
  */
 
 async function requireUser() {
-  const { data } = await supabase.auth.getUser();
+  const { data } = await (await db()).auth.getUser();
   if (!data.user) throw new BackendError('Please sign in first');
   return data.user;
 }
 
 async function myName(fallback = 'A Celestian'): Promise<string> {
   const user = await requireUser();
-  const { data } = await supabase.from('profiles').select('display_name, church_title').eq('id', user.id).maybeSingle();
+  const { data } = await (await db()).from('profiles').select('display_name, church_title').eq('id', user.id).maybeSingle();
   const name = [data?.church_title, data?.display_name].filter(Boolean).join(' ');
   return name || (user.user_metadata?.display_name as string) || fallback;
 }
@@ -43,7 +43,7 @@ export interface SharedPrayerRequest {
 }
 
 export async function listPrayerRequests(opts: { mine?: boolean; status?: PrayerRequestStatus[] } = {}): Promise<SharedPrayerRequest[]> {
-  let q = supabase.from('prayer_requests').select('*').order('created_at', { ascending: false }).limit(100);
+  let q = (await db()).from('prayer_requests').select('*').order('created_at', { ascending: false }).limit(100);
   if (opts.mine) {
     const user = await requireUser();
     q = q.eq('user_id', user.id);
@@ -60,7 +60,7 @@ export async function submitPrayerRequest(input: {
 }) {
   const user = await requireUser();
   trackEvent('prayer_request', { visibility: input.visibility, category: input.category ?? '' });
-  const { error } = await supabase.from('prayer_requests').insert({
+  const { error } = await (await db()).from('prayer_requests').insert({
     user_id: user.id,
     display_name: input.isAnonymous ? null : await myName(),
     is_anonymous: input.isAnonymous,
@@ -76,18 +76,18 @@ export async function submitPrayerRequest(input: {
 
 export async function prayForRequest(requestId: string) {
   const user = await requireUser();
-  const { error } = await supabase.from('prayer_support').insert({ request_id: requestId, user_id: user.id });
+  const { error } = await (await db()).from('prayer_support').insert({ request_id: requestId, user_id: user.id });
   // Praying twice is fine; the server keeps one record per person
   if (error && error.code !== '23505') raise(error, 'Recording your prayer');
 }
 
 export async function markRequestAnswered(id: string, testimony: string) {
-  const { error } = await supabase.from('prayer_requests').update({ status: 'answered', testimony: testimony.trim() || null }).eq('id', id);
+  const { error } = await (await db()).from('prayer_requests').update({ status: 'answered', testimony: testimony.trim() || null }).eq('id', id);
   raise(error, 'Updating the request');
 }
 
 export async function deletePrayerRequest(id: string) {
-  const { error } = await supabase.from('prayer_requests').delete().eq('id', id);
+  const { error } = await (await db()).from('prayer_requests').delete().eq('id', id);
   raise(error, 'Deleting the request');
 }
 
@@ -143,7 +143,7 @@ export interface ArticleInput {
 }
 
 export async function listArticles(opts: { kind?: ArticleKind; reference?: ArticleReference; mine?: boolean; search?: string; author?: string; limit?: number } = {}): Promise<Article[]> {
-  let q = supabase.from('articles').select('*').limit(opts.limit ?? 100);
+  let q = (await db()).from('articles').select('*').limit(opts.limit ?? 100);
   if (opts.mine) {
     const user = await requireUser();
     q = q.eq('author_id', user.id).order('updated_at', { ascending: false });
@@ -169,12 +169,12 @@ export async function listArticles(opts: { kind?: ArticleKind; reference?: Artic
 export interface ArticleAuthor { id: string; name: string; memberType: string; verified: boolean; parishName: string | null; avatarUrl: string | null }
 
 export async function getAuthor(id: string): Promise<ArticleAuthor | null> {
-  const { data, error } = await supabase.from('public_profiles')
+  const { data, error } = await (await db()).from('public_profiles')
     .select('id, display_name, church_title, member_type, verification_status, parish_id, avatar_url').eq('id', id).maybeSingle();
   if (error || !data) return null;
   let parishName: string | null = null;
   if (data.parish_id) {
-    const { data: parish } = await supabase.from('parish_directory').select('name').eq('id', data.parish_id).maybeSingle();
+    const { data: parish } = await (await db()).from('parish_directory').select('name').eq('id', data.parish_id).maybeSingle();
     parishName = parish?.name ?? null;
   }
   return {
@@ -188,7 +188,7 @@ export async function getAuthor(id: string): Promise<ArticleAuthor | null> {
 }
 
 export async function getArticle(id: string): Promise<Article | null> {
-  const { data, error } = await supabase.from('articles').select('*').eq('id', id).maybeSingle();
+  const { data, error } = await (await db()).from('articles').select('*').eq('id', id).maybeSingle();
   raise(error, 'Loading the article');
   return data as Article | null;
 }
@@ -205,37 +205,37 @@ export async function saveArticle(input: ArticleInput, opts: { id?: string; subm
     status: opts.submit ? 'submitted' : 'draft',
   };
   if (opts.id) {
-    const { error } = await supabase.from('articles').update(row).eq('id', opts.id);
+    const { error } = await (await db()).from('articles').update(row).eq('id', opts.id);
     raise(error, 'Saving the article');
     return opts.id;
   }
-  const { data, error } = await supabase.from('articles').insert(row).select('id').single();
+  const { data, error } = await (await db()).from('articles').insert(row).select('id').single();
   raise(error, 'Saving the article');
   return data!.id;
 }
 
 export async function deleteArticle(id: string) {
-  const { error } = await supabase.from('articles').delete().eq('id', id);
+  const { error } = await (await db()).from('articles').delete().eq('id', id);
   raise(error, 'Deleting the article');
 }
 
 export interface ArticleComment { id: string; article_id: string; user_id: string; author_name: string; body: string; created_at: string }
 
 export async function listComments(articleId: string): Promise<ArticleComment[]> {
-  const { data, error } = await supabase.from('article_comments').select('*').eq('article_id', articleId).order('created_at');
+  const { data, error } = await (await db()).from('article_comments').select('*').eq('article_id', articleId).order('created_at');
   raise(error, 'Loading comments');
   return (data ?? []) as ArticleComment[];
 }
 
 export async function addComment(articleId: string, body: string) {
   const user = await requireUser();
-  const { error } = await supabase.from('article_comments').insert({ article_id: articleId, user_id: user.id, author_name: await myName(), body: body.trim() });
+  const { error } = await (await db()).from('article_comments').insert({ article_id: articleId, user_id: user.id, author_name: await myName(), body: body.trim() });
   raise(error, 'Posting your comment');
 }
 
 export async function reactionCounts(articleId: string): Promise<{ amen: number; mine: boolean }> {
-  const { data: { user } } = await supabase.auth.getUser();
-  const { data, error } = await supabase.from('article_reactions').select('user_id').eq('article_id', articleId).eq('kind', 'amen');
+  const { data: { user } } = await (await db()).auth.getUser();
+  const { data, error } = await (await db()).from('article_reactions').select('user_id').eq('article_id', articleId).eq('kind', 'amen');
   if (error) return { amen: 0, mine: false };
   return { amen: data.length, mine: !!user && data.some(r => r.user_id === user.id) };
 }
@@ -243,8 +243,8 @@ export async function reactionCounts(articleId: string): Promise<{ amen: number;
 export async function toggleAmen(articleId: string, on: boolean) {
   const user = await requireUser();
   const { error } = on
-    ? await supabase.from('article_reactions').insert({ article_id: articleId, user_id: user.id, kind: 'amen' })
-    : await supabase.from('article_reactions').delete().match({ article_id: articleId, user_id: user.id, kind: 'amen' });
+    ? await (await db()).from('article_reactions').insert({ article_id: articleId, user_id: user.id, kind: 'amen' })
+    : await (await db()).from('article_reactions').delete().match({ article_id: articleId, user_id: user.id, kind: 'amen' });
   if (error && error.code !== '23505') raise(error, 'Saving your response');
 }
 
@@ -277,7 +277,7 @@ export interface ChurchEvent {
 }
 
 export async function listEvents(from: Date, to: Date, opts: { mine?: boolean } = {}): Promise<ChurchEvent[]> {
-  let q = supabase.from('events').select('*')
+  let q = (await db()).from('events').select('*')
     .gte('starts_at', from.toISOString()).lte('starts_at', to.toISOString())
     .order('starts_at').limit(500);
   if (opts.mine) {
@@ -293,7 +293,7 @@ export async function listEvents(from: Date, to: Date, opts: { mine?: boolean } 
 
 export async function submitEvent(input: Omit<ChurchEvent, 'id' | 'status' | 'submitted_by' | 'builtIn'>) {
   const user = await requireUser();
-  const { error } = await supabase.from('events').insert({ ...input, submitted_by: user.id, status: 'published' });
+  const { error } = await (await db()).from('events').insert({ ...input, submitted_by: user.id, status: 'published' });
   // The server keeps it pending unless the submitter is a verified admin of that parish
   raise(error, 'Adding the event');
 }
@@ -327,10 +327,10 @@ export async function createDonation(input: {
   /** What the gift responds to: an article or a broadcast */
   source?: { kind: 'article' | 'livestream'; id: string };
 }): Promise<Donation> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await (await db()).auth.getUser();
   trackEvent('giving_started', { purpose: input.purpose, currency: input.currency, pledge: !!input.pledgeDue });
   const reference = `CW-${Date.now().toString(36)}-${crypto.randomUUID().slice(0, 8)}`.toUpperCase();
-  const { data, error } = await supabase.from('donations').insert({
+  const { data, error } = await (await db()).from('donations').insert({
     user_id: user?.id ?? null,
     parish_id: input.parishId,
     purpose: input.purpose,
@@ -352,14 +352,14 @@ export async function createDonation(input: {
 
 export async function listMyDonations(): Promise<Donation[]> {
   const user = await requireUser();
-  const { data, error } = await supabase.from('donations').select('*').eq('user_id', user.id).order('created_at', { ascending: false });
+  const { data, error } = await (await db()).from('donations').select('*').eq('user_id', user.id).order('created_at', { ascending: false });
   raise(error, 'Loading your giving history');
   return (data ?? []) as Donation[];
 }
 
 /** Ask the server to confirm a payment with the provider (verify-payment Edge Function) */
 export async function verifyDonation(reference: string): Promise<Donation['status']> {
-  const { data, error } = await supabase.functions.invoke('verify-payment', { body: { reference } });
+  const { data, error } = await (await db()).functions.invoke('verify-payment', { body: { reference } });
   if (error) throw new BackendError('We could not confirm the payment yet. If you were charged, it will show once confirmed.');
   return data?.status ?? 'initiated';
 }
@@ -368,13 +368,13 @@ export async function verifyDonation(reference: string): Promise<Donation['statu
 
 export async function moderationQueue() {
   const [prayers, articles, events, parishes, verifications, reports, translations] = await Promise.all([
-    supabase.from('prayer_requests').select('*').eq('status', 'pending').order('created_at'),
-    supabase.from('articles').select('*').eq('status', 'submitted').order('updated_at'),
-    supabase.from('events').select('*').eq('status', 'pending').order('starts_at'),
-    supabase.from('parishes').select('*').eq('status', 'pending').order('created_at'),
-    supabase.from('verification_requests').select('*').eq('status', 'pending').order('created_at'),
-    supabase.from('content_reports').select('*').eq('status', 'open').order('created_at'),
-    supabase.from('hymn_translations').select('*').eq('status', 'submitted').order('created_at'),
+    (await db()).from('prayer_requests').select('*').eq('status', 'pending').order('created_at'),
+    (await db()).from('articles').select('*').eq('status', 'submitted').order('updated_at'),
+    (await db()).from('events').select('*').eq('status', 'pending').order('starts_at'),
+    (await db()).from('parishes').select('*').eq('status', 'pending').order('created_at'),
+    (await db()).from('verification_requests').select('*').eq('status', 'pending').order('created_at'),
+    (await db()).from('content_reports').select('*').eq('status', 'open').order('created_at'),
+    (await db()).from('hymn_translations').select('*').eq('status', 'submitted').order('created_at'),
   ]);
   for (const r of [prayers, articles, events, parishes, verifications, reports, translations]) raise(r.error, 'Loading the moderation queue');
   return {
@@ -384,12 +384,12 @@ export async function moderationQueue() {
 }
 
 export async function moderate(table: string, id: string, update: Record<string, unknown>) {
-  const { error } = await supabase.from(table).update(update).eq('id', id);
+  const { error } = await (await db()).from(table).update(update).eq('id', id);
   raise(error, 'Saving the decision');
 }
 
 export async function reportContent(targetKind: string, targetId: string, reason: string) {
-  const { data: { user } } = await supabase.auth.getUser();
-  const { error } = await supabase.from('content_reports').insert({ reporter_id: user?.id ?? null, target_kind: targetKind, target_id: targetId, reason });
+  const { data: { user } } = await (await db()).auth.getUser();
+  const { error } = await (await db()).from('content_reports').insert({ reporter_id: user?.id ?? null, target_kind: targetKind, target_id: targetId, reason });
   raise(error, 'Sending your report');
 }

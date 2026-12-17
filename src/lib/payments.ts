@@ -1,4 +1,4 @@
-import { supabase } from '../supabase';
+import { db } from './db';
 import { raise, BackendError } from './backend';
 import type { Donation } from './community';
 
@@ -21,7 +21,7 @@ export interface PayoutAccount {
 }
 
 export async function invoke<T>(name: string, body?: unknown, method: 'GET' | 'POST' = 'POST'): Promise<T> {
-  const { data, error } = await supabase.functions.invoke(name, { body: body as Record<string, unknown>, method });
+  const { data, error } = await (await db()).functions.invoke(name, { body: body as Record<string, unknown>, method });
   if (error) {
     // The function's own error message, when it returned one
     const context = (error as any).context;
@@ -34,13 +34,13 @@ export async function invoke<T>(name: string, body?: unknown, method: 'GET' | 'P
 }
 
 export async function listBanks(country = 'NG'): Promise<Bank[]> {
-  const { data, error } = await supabase.functions.invoke(`banks?country=${country}`, { method: 'GET' });
+  const { data, error } = await (await db()).functions.invoke(`banks?country=${country}`, { method: 'GET' });
   if (error) throw new BackendError('Couldn’t load the list of banks', true);
   return (data?.banks ?? []) as Bank[];
 }
 
 export async function getPayoutAccount(parishId: string): Promise<PayoutAccount | null> {
-  const { data, error } = await supabase.from('payout_accounts').select('*').eq('parish_id', parishId).maybeSingle();
+  const { data, error } = await (await db()).from('payout_accounts').select('*').eq('parish_id', parishId).maybeSingle();
   raise(error, 'Loading the payout account');
   return data as PayoutAccount | null;
 }
@@ -52,7 +52,7 @@ export async function savePayoutAccount(input: { parishId: string; bank: Bank; a
 }
 
 export async function parishCanReceive(parishId: string): Promise<boolean> {
-  const { data, error } = await supabase.rpc('parish_can_receive', { pid: parishId });
+  const { data, error } = await (await db()).rpc('parish_can_receive', { pid: parishId });
   if (error) return false;
   return !!data;
 }

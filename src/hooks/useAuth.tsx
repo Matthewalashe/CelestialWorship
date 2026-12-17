@@ -1,7 +1,7 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { trackEvent } from './useAnalytics';
 import { User, Session, AuthError } from '@supabase/supabase-js';
-import { supabase } from '../supabase';
+import { db } from '../lib/db';
 
 /** Moderators approve shared content; admins also manage the directory and events */
 export type UserRole = 'member' | 'moderator' | 'admin';
@@ -41,35 +41,39 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const loadProfile = useCallback(async (u: User | null) => {
     if (!u) { setProfile(null); return; }
     // The profiles table is created by the migrations; without it everyone is a member
-    let { data } = await supabase.from('profiles').select('id, display_name, role, parish_id').eq('id', u.id).maybeSingle();
+    let { data } = await (await db()).from('profiles').select('id, display_name, role, parish_id').eq('id', u.id).maybeSingle();
     // An account made before its profile could be created gets one now
-    if (!data && !(await supabase.rpc('ensure_profile')).error) {
-      ({ data } = await supabase.from('profiles').select('id, display_name, role, parish_id').eq('id', u.id).maybeSingle());
+    if (!data && !(await (await db()).rpc('ensure_profile')).error) {
+      ({ data } = await (await db()).from('profiles').select('id, display_name, role, parish_id').eq('id', u.id).maybeSingle());
     }
     setProfile(data
       ? (data as Profile)
       : { id: u.id, display_name: (u.user_metadata?.display_name as string) ?? null, role: 'member', parish_id: null });
   }, []);
 
+  // Sign-in is checked once the database code has arrived, in the background: nothing waits for it to draw
   useEffect(() => {
-    supabase.auth.getSession().then(({ data: { session }, error }) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      loadProfile(session?.user ?? null);
-      if (error) setError(error);
-      setLoading(false);
-    }).catch(() => {
-      setLoading(false);
-    });
-
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setSession(session);
-      setUser(session?.user ?? null);
-      loadProfile(session?.user ?? null);
-      setLoading(false);
-    });
-
-    return () => subscription.unsubscribe();
+    let live = true;
+    let unsubscribe = () => {};
+    db().then(sb => {
+      if (!live) return;
+      sb.auth.getSession().then(({ data: { session }, error }) => {
+        if (!live) return;
+        setSession(session);
+        setUser(session?.user ?? null);
+        loadProfile(session?.user ?? null);
+        if (error) setError(error);
+        setLoading(false);
+      }).catch(() => { if (live) setLoading(false); });
+      const { data: { subscription } } = sb.auth.onAuthStateChange((_event, session) => {
+        setSession(session);
+        setUser(session?.user ?? null);
+        loadProfile(session?.user ?? null);
+        setLoading(false);
+      });
+      unsubscribe = () => subscription.unsubscribe();
+    }).catch(() => { if (live) setLoading(false); });
+    return () => { live = false; unsubscribe(); };
   }, [loadProfile]);
 
   const wrap = async <T,>(fn: () => Promise<T>): Promise<T> => {
@@ -84,7 +88,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const signInWithGoogle = () => wrap(async () => {
     trackEvent('sign_in', { method: 'google' });
     const returnTo = new URLSearchParams(window.location.search).get('returnTo') || '/';
-    const { error } = await supabase.auth.signInWithOAuth({
+    const { error } = await (await db()).auth.signInWithOAuth({
       provider: 'google',
       options: { redirectTo: `${window.location.origin}${returnTo}` },
     });
@@ -92,13 +96,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   });
 
   const signInWithEmail = (email: string, password: string) => wrap(async () => {
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
+    const { error } = await (await db()).auth.signInWithPassword({ email, password });
     if (error) throw error;
     trackEvent('sign_in', { method: 'email' });
   });
 
   const signUpWithEmail = (email: string, password: string, displayName: string) => wrap(async () => {
-    const { data, error } = await supabase.auth.signUp({
+    const { data, error } = await (await db()).auth.signUp({
       email,
       password,
       // The confirmation link brings them back where they were going (an invitation, a parish …)
@@ -110,7 +114,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   });
 
   const signOut = () => wrap(async () => {
-    const { error } = await supabase.auth.signOut();
+    const { error } = await (await db()).auth.signOut();
     if (error) throw error;
   });
 

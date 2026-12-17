@@ -1,4 +1,4 @@
-import { supabase } from '../supabase';
+import { db } from './db';
 import { raise, isMissingTable } from './backend';
 import { invoke } from './payments';
 
@@ -41,7 +41,7 @@ export function planPrice(p: Plan): string {
 }
 
 export async function listPlans(): Promise<Plan[] | null> {
-  const { data, error } = await supabase.from('plans').select('id, name, amount_minor, currency, interval').order('amount_minor');
+  const { data, error } = await (await db()).from('plans').select('id, name, amount_minor, currency, interval').order('amount_minor');
   if (error) {
     if (isMissingTable(error)) return null;
     raise(error, 'Loading plans');
@@ -50,14 +50,14 @@ export async function listPlans(): Promise<Plan[] | null> {
 }
 
 export async function getSubscription(parishId: string): Promise<Subscription | null> {
-  const { data, error } = await supabase.from('parish_subscriptions').select('parish_id, plan_id, status, current_period_end').eq('parish_id', parishId).maybeSingle();
+  const { data, error } = await (await db()).from('parish_subscriptions').select('parish_id, plan_id, status, current_period_end').eq('parish_id', parishId).maybeSingle();
   if (error && !isMissingTable(error)) raise(error, 'Loading the plan');
   return (data ?? null) as Subscription | null;
 }
 
 export async function hasPlan(parishId: string): Promise<boolean> {
   if (!PRICING_ON) return true;
-  const { data, error } = await supabase.rpc('parish_has_plan', { pid: parishId });
+  const { data, error } = await (await db()).rpc('parish_has_plan', { pid: parishId });
   return !error && !!data;
 }
 

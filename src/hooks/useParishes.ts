@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../lib/db';
 import { useAuth } from './useAuth';
 import { raise, BackendError } from '../lib/backend';
 import type { LiveChannels } from '../lib/live';
@@ -118,7 +118,7 @@ export function useParishes() {
   const refresh = useCallback(async () => {
     setLoading(true);
     const seed = [...await loadSeed(), ...await loadListed()];
-    const { data, error } = await supabase.from('parish_directory').select('*').order('country').order('name').limit(5000);
+    const { data, error } = await (await db()).from('parish_directory').select('*').order('country').order('name').limit(5000);
     if (error) {
       setBackendReady(false);
       setParishes(seed);
@@ -141,7 +141,7 @@ export function useParishSubmission() {
   const { user } = useAuth();
   const submit = useCallback(async (p: ParishSubmission) => {
     if (!user) throw new BackendError('Sign in to add a parish');
-    const { data, error } = await supabase
+    const { data, error } = await (await db())
       .from('parishes')
       .insert({ ...p, submitted_by: user.id, status: 'pending' })
       .select('id')

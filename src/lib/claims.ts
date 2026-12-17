@@ -1,4 +1,4 @@
-import { supabase } from '../supabase';
+import { db } from './db';
 import { raise, isMissingTable, BackendError } from './backend';
 import { resizeImage } from '../utils/imageResize';
 import type { Parish } from '../hooks/useParishes';
@@ -28,7 +28,7 @@ export async function submitClaim(input: {
   parish: Parish; role: ClaimRole; office: string; note: string; files: File[];
   details: { name: string; country: string; state_region: string; city: string; address: string; phone: string; email: string; shepherd_name: string };
 }) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await (await db()).auth.getUser();
   if (!user) throw new BackendError('Sign in first');
   if (!input.files.length) throw new BackendError('Add at least one piece of evidence');
   const paths: string[] = [];
@@ -37,12 +37,12 @@ export async function submitClaim(input: {
     const body = f.type.startsWith('image/') ? await resizeImage(f, { maxWidth: 2000, maxHeight: 2000, quality: 0.85 }) : f;
     const ext = body.type === 'application/pdf' ? 'pdf' : body.type === 'image/webp' ? 'webp' : 'jpg';
     const path = `${user.id}/${Date.now().toString(36)}-${i}.${ext}`;
-    const { error } = await supabase.storage.from('evidence').upload(path, body, { contentType: body.type });
+    const { error } = await (await db()).storage.from('evidence').upload(path, body, { contentType: body.type });
     if (error) throw new BackendError(/bucket|not found/i.test(error.message) ? 'Claims open when the church’s online service is set up.' : `Upload failed: ${error.message}`, true);
     paths.push(path);
   }
   const listed = input.parish.seed;
-  const { error } = await supabase.from('parish_claims').insert({
+  const { error } = await (await db()).from('parish_claims').insert({
     user_id: user.id,
     listed_id: listed ? input.parish.id : null,
     parish_id: listed ? null : input.parish.id,
@@ -54,9 +54,9 @@ export async function submitClaim(input: {
 }
 
 export async function myClaims(): Promise<ParishClaim[]> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await (await db()).auth.getUser();
   if (!user) return [];
-  const { data, error } = await supabase.from('parish_claims').select('*').eq('user_id', user.id).order('created_at', { ascending: false });
+  const { data, error } = await (await db()).from('parish_claims').select('*').eq('user_id', user.id).order('created_at', { ascending: false });
   if (error) { if (isMissingTable(error)) return []; raise(error, 'Loading your claims'); }
   return (data ?? []) as ParishClaim[];
 }
@@ -64,24 +64,24 @@ export async function myClaims(): Promise<ParishClaim[]> {
 // ── Moderators ───────────────────────────────────────────────
 
 export async function pendingClaims(): Promise<ParishClaim[]> {
-  const { data, error } = await supabase.from('parish_claims').select('*').eq('status', 'pending').order('created_at');
+  const { data, error } = await (await db()).from('parish_claims').select('*').eq('status', 'pending').order('created_at');
   if (error) { if (isMissingTable(error)) return []; raise(error, 'Loading claims'); }
   return (data ?? []) as ParishClaim[];
 }
 
 /** Short-lived links to view the private evidence */
 export async function evidenceLinks(paths: string[]): Promise<string[]> {
-  const { data, error } = await supabase.storage.from('evidence').createSignedUrls(paths, 600);
+  const { data, error } = await (await db()).storage.from('evidence').createSignedUrls(paths, 600);
   if (error) return [];
   return (data ?? []).map(d => d.signedUrl).filter(Boolean) as string[];
 }
 
 export async function approveClaim(id: string, note?: string) {
-  const { error } = await supabase.rpc('approve_parish_claim', { claim_id: id, p_note: note ?? null });
+  const { error } = await (await db()).rpc('approve_parish_claim', { claim_id: id, p_note: note ?? null });
   raise(error, 'Approving the claim');
 }
 
 export async function rejectClaim(id: string, note: string) {
-  const { error } = await supabase.from('parish_claims').update({ status: 'rejected', review_note: note }).eq('id', id);
+  const { error } = await (await db()).from('parish_claims').update({ status: 'rejected', review_note: note }).eq('id', id);
   raise(error, 'Rejecting the claim');
 }

@@ -1,4 +1,4 @@
-import { supabase } from '../supabase';
+import { db } from './db';
 import { raise, isMissingTable, BackendError } from './backend';
 import { invoke } from './payments';
 import { safeHref } from '../utils/safeUrl';
@@ -128,7 +128,7 @@ export function shareMessage(parishName: string, s: Pick<Livestream, 'title' | '
 // ── Data ─────────────────────────────────────────────────────
 
 export async function listLivestreams(opts: { parishId?: string; upcoming?: boolean; live?: boolean; recent?: boolean; limit?: number } = {}): Promise<Livestream[] | null> {
-  let q = supabase.from('livestreams').select('*').limit(opts.limit ?? 50);
+  let q = (await db()).from('livestreams').select('*').limit(opts.limit ?? 50);
   if (opts.parishId) q = q.eq('parish_id', opts.parishId);
   if (opts.live) q = q.eq('status', 'live').order('started_at', { ascending: false });
   else if (opts.upcoming) q = q.eq('status', 'scheduled').gte('scheduled_at', new Date(Date.now() - 2 * 3_600_000).toISOString()).order('scheduled_at');
@@ -143,7 +143,7 @@ export async function listLivestreams(opts: { parishId?: string; upcoming?: bool
 }
 
 export async function getLivestream(id: string): Promise<Livestream | null> {
-  const { data, error } = await supabase.from('livestreams').select('*').eq('id', id).maybeSingle();
+  const { data, error } = await (await db()).from('livestreams').select('*').eq('id', id).maybeSingle();
   raise(error, 'Loading the broadcast');
   return data as Livestream | null;
 }
@@ -151,15 +151,15 @@ export async function getLivestream(id: string): Promise<Livestream | null> {
 export async function saveLivestream(input: Partial<Livestream> & { parish_id: string }): Promise<Livestream> {
   const row = { ...input, destinations: (input.destinations ?? []).filter(d => d.url.trim()) };
   const { data, error } = input.id
-    ? await supabase.from('livestreams').update(row).eq('id', input.id).select().single()
-    : await supabase.from('livestreams').insert(row).select().single();
+    ? await (await db()).from('livestreams').update(row).eq('id', input.id).select().single()
+    : await (await db()).from('livestreams').insert(row).select().single();
   if (error && /Partner plan|row-level/i.test(error.message)) throw new BackendError('Livestreaming is part of the Partner plan.');
   raise(error, 'Saving the broadcast');
   return data as Livestream;
 }
 
 export async function setStreamStatus(id: string, status: Livestream['status']): Promise<void> {
-  const { error } = await supabase.from('livestreams').update({ status }).eq('id', id);
+  const { error } = await (await db()).from('livestreams').update({ status }).eq('id', id);
   raise(error, status === 'live' ? 'Going live' : 'Updating the broadcast');
 }
 
@@ -170,31 +170,31 @@ export async function notifyLive(id: string): Promise<number> {
 }
 
 export async function saveChannels(parishId: string, channels: LiveChannels) {
-  const { error } = await supabase.from('parishes').update({ live_channels: channels }).eq('id', parishId);
+  const { error } = await (await db()).from('parishes').update({ live_channels: channels }).eq('id', parishId);
   raise(error, 'Saving the channels');
 }
 
 // ── Following ────────────────────────────────────────────────
 
 export async function isFollowing(parishId: string): Promise<boolean> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await (await db()).auth.getUser();
   if (!user) return false;
-  const { data } = await supabase.from('parish_follows').select('parish_id').eq('user_id', user.id).eq('parish_id', parishId).maybeSingle();
+  const { data } = await (await db()).from('parish_follows').select('parish_id').eq('user_id', user.id).eq('parish_id', parishId).maybeSingle();
   return !!data;
 }
 
 export async function setFollowing(parishId: string, follow: boolean) {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await (await db()).auth.getUser();
   if (!user) throw new BackendError('Sign in to follow');
   const { error } = follow
-    ? await supabase.from('parish_follows').upsert({ user_id: user.id, parish_id: parishId })
-    : await supabase.from('parish_follows').delete().eq('user_id', user.id).eq('parish_id', parishId);
+    ? await (await db()).from('parish_follows').upsert({ user_id: user.id, parish_id: parishId })
+    : await (await db()).from('parish_follows').delete().eq('user_id', user.id).eq('parish_id', parishId);
   raise(error, follow ? 'Following' : 'Unfollowing');
 }
 
 export async function myFollows(): Promise<string[]> {
-  const { data: { user } } = await supabase.auth.getUser();
+  const { data: { user } } = await (await db()).auth.getUser();
   if (!user) return [];
-  const { data } = await supabase.from('parish_follows').select('parish_id').eq('user_id', user.id);
+  const { data } = await (await db()).from('parish_follows').select('parish_id').eq('user_id', user.id);
   return (data ?? []).map(r => r.parish_id);
 }

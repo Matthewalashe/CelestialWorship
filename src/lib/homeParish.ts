@@ -1,4 +1,4 @@
-import { supabase } from '../supabase';
+import { db } from './db';
 import { joinListed, mySpaces, requestToJoin } from './parishSpace';
 
 /**
@@ -11,7 +11,7 @@ const isUuid = (s: string | null | undefined) => !!s && /^[0-9a-f]{8}-[0-9a-f]{4
 export interface HomeParishResult { parishId: string; state: 'member' | 'pending' }
 
 async function findByName(name: string): Promise<{ id: string; listed: boolean } | null> {
-  const { data } = await supabase.from('parish_directory').select('id').ilike('name', name.replace(/[%_\\]/g, '\\$&')).limit(1).maybeSingle();
+  const { data } = await (await db()).from('parish_directory').select('id').ilike('name', name.replace(/[%_\\]/g, '\\$&')).limit(1).maybeSingle();
   if (data?.id) return { id: data.id, listed: false };
   for (const file of ['parishes_seed', 'parishes_listed']) {
     try {

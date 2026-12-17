@@ -1,4 +1,4 @@
-import { supabase } from '../supabase';
+import { db } from './db';
 import { raise, BackendError } from './backend';
 import type { Parish } from '../hooks/useParishes';
 import type { SharedPrayerRequest, Donation, ChurchEvent } from './community';
@@ -10,7 +10,7 @@ import type { SharedPrayerRequest, Donation, ChurchEvent } from './community';
  */
 
 async function requireUser() {
-  const { data } = await supabase.auth.getUser();
+  const { data } = await (await db()).auth.getUser();
   if (!data.user) throw new BackendError('Please sign in first');
   return data.user;
 }
@@ -35,66 +35,66 @@ export interface ParishAdmin { parish_id: string; user_id: string; role: TeamRol
 /** Parishes the signed-in user administers (verified) */
 export async function myAdminParishes(): Promise<{ parish: Parish; role: ParishAdmin['role'] }[]> {
   const user = await requireUser();
-  const { data, error } = await supabase.from('parish_admins').select('role, parishes(*)').eq('user_id', user.id).eq('verified', true);
+  const { data, error } = await (await db()).from('parish_admins').select('role, parishes(*)').eq('user_id', user.id).eq('verified', true);
   raise(error, 'Loading your parishes');
   return (data ?? []).map((row: any) => ({ parish: row.parishes as Parish, role: row.role }));
 }
 
 export async function updateParish(id: string, updates: Partial<Parish> & { contact_public?: boolean }) {
-  const { error } = await supabase.from('parishes').update({ ...updates, updated_at: new Date().toISOString() }).eq('id', id);
+  const { error } = await (await db()).from('parishes').update({ ...updates, updated_at: new Date().toISOString() }).eq('id', id);
   raise(error, 'Saving parish details');
 }
 
 export async function getParishPrivate(id: string): Promise<(Parish & { contact_public: boolean; status: string }) | null> {
-  const { data, error } = await supabase.from('parishes').select('*').eq('id', id).maybeSingle();
+  const { data, error } = await (await db()).from('parishes').select('*').eq('id', id).maybeSingle();
   raise(error, 'Loading the parish');
   return data;
 }
 
 export async function listParishAdmins(parishId: string): Promise<(ParishAdmin & { display_name: string | null; church_title: string | null })[]> {
-  const { data, error } = await supabase.from('parish_admins').select('*').eq('parish_id', parishId);
+  const { data, error } = await (await db()).from('parish_admins').select('*').eq('parish_id', parishId);
   raise(error, 'Loading administrators');
   const ids = (data ?? []).map(a => a.user_id);
   const { data: people } = ids.length
-    ? await supabase.from('public_profiles').select('id, display_name, church_title').in('id', ids)
+    ? await (await db()).from('public_profiles').select('id, display_name, church_title').in('id', ids)
     : { data: [] as any[] };
   return (data ?? []).map(a => ({ ...a, ...(people?.find(p => p.id === a.user_id) ?? { display_name: null, church_title: null }) }));
 }
 
 /** Add a fellow administrator by the email they signed up with */
 export async function addParishAdmin(parishId: string, email: string, role: ParishAdmin['role']) {
-  const { data, error } = await supabase.rpc('find_user_by_email', { p_email: email.trim().toLowerCase() });
+  const { data, error } = await (await db()).rpc('find_user_by_email', { p_email: email.trim().toLowerCase() });
   raise(error, 'Finding that member');
   if (!data) throw new BackendError('No member has signed up with that email yet');
-  const { error: insertError } = await supabase.from('parish_admins').upsert({ parish_id: parishId, user_id: data, role, verified: true });
+  const { error: insertError } = await (await db()).from('parish_admins').upsert({ parish_id: parishId, user_id: data, role, verified: true });
   raise(insertError, 'Adding the administrator');
 }
 
 export async function removeParishAdmin(parishId: string, userId: string) {
-  const { error } = await supabase.from('parish_admins').delete().match({ parish_id: parishId, user_id: userId });
+  const { error } = await (await db()).from('parish_admins').delete().match({ parish_id: parishId, user_id: userId });
   raise(error, 'Removing the administrator');
 }
 
 export async function parishPrayerRequests(parishId: string): Promise<SharedPrayerRequest[]> {
-  const { data, error } = await supabase.from('prayer_requests').select('*').eq('parish_id', parishId).order('created_at', { ascending: false }).limit(200);
+  const { data, error } = await (await db()).from('prayer_requests').select('*').eq('parish_id', parishId).order('created_at', { ascending: false }).limit(200);
   raise(error, 'Loading prayer requests');
   return (data ?? []) as SharedPrayerRequest[];
 }
 
 export async function parishDonations(parishId: string): Promise<(Donation & { donor_name: string | null; is_anonymous: boolean })[]> {
-  const { data, error } = await supabase.from('donations').select('*').eq('parish_id', parishId).order('created_at', { ascending: false }).limit(500);
+  const { data, error } = await (await db()).from('donations').select('*').eq('parish_id', parishId).order('created_at', { ascending: false }).limit(500);
   raise(error, 'Loading giving records');
   return (data ?? []) as any;
 }
 
 export async function parishEvents(parishId: string): Promise<ChurchEvent[]> {
-  const { data, error } = await supabase.from('events').select('*').eq('parish_id', parishId).order('starts_at', { ascending: false }).limit(200);
+  const { data, error } = await (await db()).from('events').select('*').eq('parish_id', parishId).order('starts_at', { ascending: false }).limit(200);
   raise(error, 'Loading events');
   return (data ?? []) as ChurchEvent[];
 }
 
 export async function setEventStatus(id: string, status: ChurchEvent['status']) {
-  const { error } = await supabase.from('events').update({ status }).eq('id', id);
+  const { error } = await (await db()).from('events').update({ status }).eq('id', id);
   raise(error, 'Updating the event');
 }
 
@@ -136,7 +136,7 @@ export const APPOINTMENT_TOPICS = [
 ];
 
 export async function listSlots(parishId: string, opts: { all?: boolean } = {}): Promise<AppointmentSlot[]> {
-  let q = supabase.from('appointment_slots').select('*').eq('parish_id', parishId).order('weekday').order('start_time');
+  let q = (await db()).from('appointment_slots').select('*').eq('parish_id', parishId).order('weekday').order('start_time');
   if (!opts.all) q = q.eq('active', true);
   const { data, error } = await q;
   raise(error, 'Loading appointment times');
@@ -147,13 +147,13 @@ export async function saveSlot(slot: Omit<AppointmentSlot, 'id' | 'host_id' | 'h
   const user = await requireUser();
   const row = { ...slot, host_id: user.id, host_name: slot.host_name || (user.user_metadata?.display_name as string) || 'Shepherd' };
   const { error } = slot.id
-    ? await supabase.from('appointment_slots').update(row).eq('id', slot.id)
-    : await supabase.from('appointment_slots').insert(row);
+    ? await (await db()).from('appointment_slots').update(row).eq('id', slot.id)
+    : await (await db()).from('appointment_slots').insert(row);
   raise(error, 'Saving the appointment time');
 }
 
 export async function deleteSlot(id: string) {
-  const { error } = await supabase.from('appointment_slots').delete().eq('id', id);
+  const { error } = await (await db()).from('appointment_slots').delete().eq('id', id);
   raise(error, 'Removing the appointment time');
 }
 
@@ -164,7 +164,7 @@ export async function availableTimes(slots: AppointmentSlot[], days = 21): Promi
   const to = new Date(Date.now() + days * 86_400_000);
   const busy = new Map<string, { start: number; end: number }[]>();
   for (const hostId of new Set(slots.map(s => s.host_id))) {
-    const { data } = await supabase.rpc('host_busy_times', { p_host: hostId, p_from: from.toISOString(), p_to: to.toISOString() });
+    const { data } = await (await db()).rpc('host_busy_times', { p_host: hostId, p_from: from.toISOString(), p_to: to.toISOString() });
     busy.set(hostId, (data ?? []).map((b: any) => ({ start: new Date(b.starts_at).getTime(), end: new Date(b.ends_at).getTime() })));
   }
   const result: { slot: AppointmentSlot; start: Date; end: Date }[] = [];
@@ -188,7 +188,7 @@ export async function availableTimes(slots: AppointmentSlot[], days = 21): Promi
 
 export async function bookAppointment(input: { slot: AppointmentSlot; start: Date; end: Date; topic: string; details: string; name: string; phone: string }) {
   const user = await requireUser();
-  const { error } = await supabase.from('appointments').insert({
+  const { error } = await (await db()).from('appointments').insert({
     parish_id: input.slot.parish_id, host_id: input.slot.host_id, member_id: user.id,
     member_name: input.name.trim() || 'A member', member_phone: input.phone.trim() || null,
     starts_at: input.start.toISOString(), ends_at: input.end.toISOString(),
@@ -200,18 +200,18 @@ export async function bookAppointment(input: { slot: AppointmentSlot; start: Dat
 
 export async function myAppointments(): Promise<Appointment[]> {
   const user = await requireUser();
-  const { data, error } = await supabase.from('appointments').select('*').eq('member_id', user.id).order('starts_at', { ascending: false });
+  const { data, error } = await (await db()).from('appointments').select('*').eq('member_id', user.id).order('starts_at', { ascending: false });
   raise(error, 'Loading your appointments');
   return (data ?? []) as Appointment[];
 }
 
 export async function parishAppointments(parishId: string): Promise<Appointment[]> {
-  const { data, error } = await supabase.from('appointments').select('*').eq('parish_id', parishId).order('starts_at').limit(300);
+  const { data, error } = await (await db()).from('appointments').select('*').eq('parish_id', parishId).order('starts_at').limit(300);
   raise(error, 'Loading appointments');
   return (data ?? []) as Appointment[];
 }
 
 export async function updateAppointment(id: string, updates: Partial<Pick<Appointment, 'status' | 'host_note'>>) {
-  const { error } = await supabase.from('appointments').update(updates).eq('id', id);
+  const { error } = await (await db()).from('appointments').update(updates).eq('id', id);
   raise(error, 'Updating the appointment');
 }

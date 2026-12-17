@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback } from 'react';
-import { supabase } from '../supabase';
+import { db } from '../lib/db';
 import { useAuth } from './useAuth';
 import { raise } from '../lib/backend';
 
@@ -155,7 +155,7 @@ export function useProfile() {
     if (!user) return;
     let cancelled = false;
     (async () => {
-      const { data, error } = await supabase.from('profiles').select('*').eq('id', user.id).maybeSingle();
+      const { data, error } = await (await db()).from('profiles').select('*').eq('id', user.id).maybeSingle();
       if (cancelled || error) return;
       const local = readLocalProfile();
       if (data) {
@@ -163,7 +163,7 @@ export function useProfile() {
         writeLocalProfile(merged);
         // Push local details the account doesn't have yet (e.g. filled in before signing up)
         const missing = Object.fromEntries(Object.entries(toRow(local)).filter(([k, v]) => v && !data[k]));
-        if (Object.keys(missing).length) await supabase.from('profiles').update(missing).eq('id', user.id);
+        if (Object.keys(missing).length) await (await db()).from('profiles').update(missing).eq('id', user.id);
       }
     })();
     return () => { cancelled = true; };
@@ -179,7 +179,7 @@ export function useProfile() {
     if (user) {
       setSyncing(true);
       try {
-        const { data, error } = await supabase.from('profiles').update(toRow(next)).eq('id', user.id).select('verification_status').maybeSingle();
+        const { data, error } = await (await db()).from('profiles').update(toRow(next)).eq('id', user.id).select('verification_status').maybeSingle();
         if (error && error.code !== 'PGRST116') raise(error, 'Saving your profile');
         if (data?.verification_status) writeLocalProfile({ ...next, verificationStatus: data.verification_status });
       } catch {
@@ -195,7 +195,7 @@ export function useProfile() {
   const requestVerification = useCallback(async (memberType: MemberType, details: string) => {
     if (!user) throw new Error('Sign in to request verification');
     const p = readLocalProfile();
-    const { error } = await supabase.from('verification_requests').insert({
+    const { error } = await (await db()).from('verification_requests').insert({
       user_id: user.id, member_type: memberType, parish_id: p.parishId, details,
     });
     raise(error, 'Sending the verification request');

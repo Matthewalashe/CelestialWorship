@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { Languages, Plus } from 'lucide-react';
-import { supabase } from '../supabase';
+import { db } from '../lib/db';
 import { useAuth } from '../hooks/useAuth';
 import { useDraft } from '../hooks/useDraft';
 import { raise, errorMessage } from '../lib/backend';
@@ -41,13 +41,14 @@ export function HymnTranslations({ hymn, fontSize }: { hymn: Hymn; fontSize: num
   useEffect(() => {
     setTranslations(readCache(hymn.number));
     setShowing(null);
-    supabase.from('hymn_translations').select('id, language, title, stanzas, source')
-      .eq('hymn_number', hymn.number).eq('status', 'published')
+    // Fetched once the database code is here, after the hymn itself is on screen
+    void db().then(sb => sb.from('hymn_translations').select('id, language, title, stanzas, source')
+      .eq('hymn_number', hymn.number).eq('status', 'published'))
       .then(({ data, error }) => {
         if (error || !data) return;
         setTranslations(data as Translation[]);
         try { localStorage.setItem(cacheKey(hymn.number), JSON.stringify(data)); } catch {}
-      });
+      }, () => {});
   }, [hymn.number]);
 
   const shown = translations.find(t => t.language === showing);
@@ -104,7 +105,7 @@ function ContributeForm({ hymn, onClose }: { hymn: Hymn; onClose: () => void }) 
     if (!user || !filled || v.source.trim().length < 3) return;
     setBusy(true);
     try {
-      const { error } = await supabase.from('hymn_translations').insert({
+      const { error } = await (await db()).from('hymn_translations').insert({
         hymn_number: hymn.number, language: v.language, title: v.title.trim() || null, source: v.source.trim(),
         contributor_id: user.id, status: 'submitted',
         stanzas: hymn.verses.map((verse, i) => ({ kind: verse.kind, number: verse.number, lines: v.stanzas[i]?.split('\n').map(l => l.trim()).filter(Boolean) ?? [] }))

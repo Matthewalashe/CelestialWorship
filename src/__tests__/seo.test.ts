@@ -35,6 +35,7 @@ describe('every public page tells search engines what it is', () => {
     expect(html).toContain('O ti gbemi Mimo bi?');
     expect(html).toContain('Art thou with Holy Spirit');
     expect(html).toContain('href="/hymns/235"');
+    expect(html).toContain('O ti gbemi Mimo bi?<br>');
     expect(html).toContain('"@type":"MusicComposition"');
   });
 

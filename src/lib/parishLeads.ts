@@ -1,4 +1,4 @@
-import { supabase } from '../supabase';
+import { db } from './db';
 import { raise } from './backend';
 
 /**
@@ -30,8 +30,8 @@ function waiting(): ParishLead[] {
 }
 
 async function send(lead: ParishLead) {
-  const { data: { user } } = await supabase.auth.getUser();
-  const { error } = await supabase.from('parish_leads').insert({ ...lead, submitted_by: user?.id ?? null });
+  const { data: { user } } = await (await db()).auth.getUser();
+  const { error } = await (await db()).from('parish_leads').insert({ ...lead, submitted_by: user?.id ?? null });
   raise(error, 'Sending the parish');
 }
 
@@ -61,18 +61,18 @@ export async function sendWaitingParishLeads() {
 }
 
 export async function parishLeads() {
-  const { data, error } = await supabase.from('parish_leads').select('*').eq('status', 'new').order('created_at');
+  const { data, error } = await (await db()).from('parish_leads').select('*').eq('status', 'new').order('created_at');
   raise(error, 'Loading suggested parishes');
   return data ?? [];
 }
 
 export async function publishParishLead(id: string): Promise<string> {
-  const { data, error } = await supabase.rpc('publish_parish_lead', { lead: id });
+  const { data, error } = await (await db()).rpc('publish_parish_lead', { lead: id });
   raise(error, 'Adding the parish');
   return data as string;
 }
 
 export async function dismissParishLead(id: string) {
-  const { error } = await supabase.from('parish_leads').update({ status: 'dismissed' }).eq('id', id);
+  const { error } = await (await db()).from('parish_leads').update({ status: 'dismissed' }).eq('id', id);
   raise(error, 'Saving the decision');
 }

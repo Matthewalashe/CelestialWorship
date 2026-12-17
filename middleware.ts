@@ -253,7 +253,18 @@ export async function metaFor(url: URL): Promise<Meta | null> {
         trail: [['CCC Hymnal', '/hymns'], [`Hymn ${h.number}`, url.pathname]],
         jsonLd: [{ '@context': 'https://schema.org', '@type': 'MusicComposition', name: `CCC Hymn ${h.number}: ${n.yoruba}`, alternateName: n.english || undefined, inLanguage: ['yo', 'en'], genre: 'Hymn', isPartOf: { '@type': 'CreativeWork', name: 'Celestial Church of Christ Hymnal' }, lyrics: { '@type': 'CreativeWork', text: [...lines, ...english].join('\n') } }],
         image: `${origin}/api/og?${new URLSearchParams({ title: n.yoruba || `Hymn ${h.number}`, sub: n.english, kind: `CCC Hymn ${h.number}` })}`,
-        body: `<article><h1>CCC Hymn ${esc(h.number)}: ${esc(name)}</h1>${h.section?.english ? `<p>${esc(h.section.english)}${h.section.yoruba ? `, ${esc(h.section.yoruba)}` : ''}</p>` : ''}${verses}</article><p>${prev ? link(`/hymns/${prev.number}`, `Hymn ${prev.number}`) : ''} ${link('/hymns', 'All hymns')} ${next ? link(`/hymns/${next.number}`, `Hymn ${next.number}`) : ''}</p>`,
+        body: `<div class="p-4 max-w-3xl mx-auto pb-36"><header class="text-center mb-8">`
+          + `<div class="inline-flex items-center justify-center w-16 h-16 rounded-2xl text-2xl font-black font-[Outfit] mb-3" style="background-color:var(--color-accent-gold);color:var(--color-text-on-accent)">${esc(h.number)}</div>`
+          + `<h1 class="text-xl md:text-2xl font-bold font-[Outfit] leading-snug" style="color:var(--color-text-primary)" lang="yo">${esc(n.yoruba || n.english)}</h1>`
+          + `${n.english && n.yoruba ? `<p class="text-sm mt-1 italic" style="color:var(--color-text-secondary)">${esc(n.english)}</p>` : ''}`
+          + `${h.section?.english ? `<p class="text-xs mt-2 uppercase font-bold tracking-wider" style="color:var(--color-text-muted)">${esc(h.section.english)}</p>` : ''}</header>`
+          + `<article class="space-y-7" style="line-height:1.6;font-size:1.15rem;font-family:Georgia,'Times New Roman',serif">${(h.verses ?? []).map((v: any) => {
+              const label = v.kind === 'chorus' ? 'Ègbè' : String(v.number ?? '');
+              return `<div class="grid grid-cols-[2.25rem_1fr] gap-x-2"><div class="pt-[0.2em] text-right"><span class="font-[Outfit] font-bold text-[0.8em]" style="color:var(--color-accent-brand)">${esc(label)}</span></div>`
+                + `<div class="grid gap-3 md:grid-cols-2 md:gap-8${v.kind === 'chorus' ? ' italic' : ''}"><p lang="yo" class="text-[0.9em] md:text-[1em]" style="color:var(--color-text-primary)">${(v.yoruba_lines ?? []).map(esc).join('<br>')}</p>`
+                + `${v.english_lines?.length ? `<p lang="en" class="text-[0.9em] md:text-[1em]" style="color:var(--color-text-secondary)">${v.english_lines.map(esc).join('<br>')}</p>` : ''}</div></div>`;
+            }).join('')}</article>`
+          + `<p class="flex justify-between text-sm font-semibold mt-8" style="color:var(--color-accent-brand)">${prev ? link(`/hymns/${prev.number}`, `‹ Hymn ${prev.number}`) : '<span></span>'} ${link('/hymns', 'All hymns')} ${next ? link(`/hymns/${next.number}`, `Hymn ${next.number} ›`) : '<span></span>'}</p></div>`,
       };
     }
     case 'stories': {
@@ -286,7 +297,10 @@ export async function metaFor(url: URL): Promise<Meta | null> {
         description: clip(first ? `${ref}:1 “${first}” Read ${ref} in the King James Version and in Yorùbá.` : `Read ${ref} in the King James Version and in Yorùbá.`),
         kind: 'Holy Bible', trail: [['Holy Bible', '/bible'], [ref, url.pathname]], reading: true, screen: 'src/pages/BibleChapter.tsx', preload: url.searchParams.get('lang') ? [] : [`/data/bible/en/${file}`],
         image: `${origin}/api/og?${new URLSearchParams({ title: ref, sub: clip(first, 120), kind: 'Holy Bible' })}`,
-        body: `<article><h1>${esc(ref)} (King James Version)</h1>${e.map((v: any) => `<p><sup>${esc(v.verse)}</sup> ${esc(v.text)}</p>`).join('')}${y.length ? `<h2 lang="yo">${esc(ref)} ní Yorùbá</h2>${y.map((v: any) => `<p lang="yo"><sup>${esc(v.verse)}</sup> ${esc(v.text)}</p>`).join('')}` : ''}</article><p>${prevRef ? link(prevRef, `${book.name} ${chapter - 1}`) : ''} ${link('/bible', 'All books')} ${nextRef ? link(nextRef, `${book.name} ${chapter + 1}`) : ''}</p>`,
+        body: `<div class="max-w-2xl mx-auto px-4 py-5 pb-24"><h1 class="text-2xl font-bold font-[Outfit] mb-1" style="color:var(--color-text-primary)">${esc(ref)}</h1><p class="text-xs mb-5" style="color:var(--color-text-muted)">King James Version</p>`
+          + `<p style="font-family:Georgia,'Times New Roman',serif;font-size:1.15rem;line-height:1.8;color:var(--color-text-primary)">${e.map((v: any) => `<sup style="color:var(--color-accent-gold);font-weight:700">${esc(v.verse)}</sup> ${esc(v.text)}`).join(' ')}</p>`
+          + `${y.length ? `<h2 lang="yo" class="text-lg font-bold font-[Outfit] mt-8 mb-3" style="color:var(--color-text-primary)">${esc(ref)} ní Yorùbá</h2><p lang="yo" style="font-family:Georgia,'Times New Roman',serif;font-size:1.05rem;line-height:1.8;color:var(--color-text-secondary)">${y.map((v: any) => `<sup>${esc(v.verse)}</sup> ${esc(v.text)}`).join(' ')}</p>` : ''}`
+          + `<p class="flex justify-between text-sm font-semibold mt-8" style="color:var(--color-accent-brand)">${prevRef ? link(prevRef, `‹ ${book.name} ${chapter - 1}`) : '<span></span>'} ${link('/bible', 'All books')} ${nextRef ? link(nextRef, `${book.name} ${chapter + 1} ›`) : '<span></span>'}</p></div>`,
       };
     }
     case 'services': {
@@ -343,13 +357,18 @@ export function inject(html: string, url: URL, m: Meta): string {
     .replace('</head>', `    ${tags}\n  </head>`);
   // The page's own words, until the app draws over them: in plain view on a page someone came to read,
   // under the loading screen elsewhere
-  const body = `<main id="cw-page" style="max-width:720px;margin:0 auto;padding:24px 16px;font-family:system-ui,sans-serif;line-height:1.6;color:#1A1A2E">${m.body ?? `<h1>${esc(m.title)}</h1><p>${esc(m.description)}</p>`}${nav()}</main>`;
+  const words = m.body ?? `<h1>${esc(m.title)}</h1><p>${esc(m.description)}</p>`;
+  const body = m.reading
+    ? `<main id="cw-page" style="background-color:var(--color-bg-primary);min-height:100vh">${words}<div class="max-w-2xl mx-auto px-4 pb-24 text-sm" style="color:var(--color-text-muted)">${nav()}</div></main>`
+    : `<main id="cw-page" style="max-width:720px;margin:0 auto;padding:24px 16px;font-family:system-ui,sans-serif;line-height:1.6;color:#1A1A2E">${words}${nav()}</main>`;
   if (m.reading) {
     out = out.replace(/<div id="splash"[\s\S]*?<span class="splash-dots">[\s\S]*?<\/span>\s*<\/div>/, '');
     return out.replace('<div id="root">', `<div id="root">\n      ${body}`);
   }
   return out.replace(/(<div id="root">[\s\S]*?<div id="splash"[\s\S]*?<span class="splash-dots">[\s\S]*?<\/span>\s*<\/div>)/, `$1\n      ${body}`);
 }
+
+let shell: { origin: string; at: number; html: string } | null = null;
 
 /** Let Vercel serve the request as if there were no middleware */
 const passThrough = () => new Response(null, { headers: { 'x-middleware-next': '1' } });
@@ -359,9 +378,13 @@ export default async function middleware(request: Request): Promise<Response> {
   const url = new URL(request.url);
   let html: string;
   try {
-    const page = await fetch(`${url.origin}/index.html`, { headers: { accept: 'text/html' } });
-    if (!page.ok) return passThrough();
-    html = await page.text();
+    if (shell && shell.origin === url.origin && Date.now() - shell.at < 60_000) html = shell.html;
+    else {
+      const page = await fetch(`${url.origin}/index.html`, { headers: { accept: 'text/html' } });
+      if (!page.ok) return passThrough();
+      html = await page.text();
+      shell = { origin: url.origin, at: Date.now(), html };
+    }
   } catch {
     return passThrough();
   }

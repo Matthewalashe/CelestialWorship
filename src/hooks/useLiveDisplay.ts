@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect, useRef } from 'react';
 import type { RealtimeChannel } from '@supabase/supabase-js';
-import { supabase } from '../supabase';
+import { db } from '../lib/db';
 import { DisplayState } from '../types';
 
 /**
@@ -70,14 +70,21 @@ export function useDisplayController() {
   // Join the room so screens elsewhere receive what is sent, and can ask for the current state
   useEffect(() => {
     if (!room) return;
-    const rt = supabase.channel(roomChannelName(room), { config: { broadcast: { self: false } } });
-    rt.on('broadcast', { event: 'hello' }, () => {
-      const last = readLastState();
-      if (last) rt.send({ type: 'broadcast', event: 'state', payload: last });
-      setRemoteConnected(true);
-    }).subscribe(status => { if (status !== 'SUBSCRIBED') setRemoteConnected(false); });
-    realtimeRef.current = rt;
-    return () => { supabase.removeChannel(rt); realtimeRef.current = null; };
+    // The database code arrives in the background; the room is joined as soon as it is here
+    let live = true;
+    let leave = () => {};
+    void db().then(sb => {
+      if (!live) return;
+      const rt = sb.channel(roomChannelName(room), { config: { broadcast: { self: false } } });
+      rt.on('broadcast', { event: 'hello' }, () => {
+        const last = readLastState();
+        if (last) rt.send({ type: 'broadcast', event: 'state', payload: last });
+        setRemoteConnected(true);
+      }).subscribe(status => { if (status !== 'SUBSCRIBED') setRemoteConnected(false); });
+      realtimeRef.current = rt;
+      leave = () => { void sb.removeChannel(rt); realtimeRef.current = null; };
+    }).catch(() => {});
+    return () => { live = false; leave(); };
   }, [room]);
 
   const setRoom = useCallback((code: string | null) => {
@@ -139,15 +146,21 @@ export function useDisplayReceiver(room?: string | null) {
 
   useEffect(() => {
     if (!room) return;
-    const rt = supabase.channel(roomChannelName(room), { config: { broadcast: { self: false } } });
-    rt.on('broadcast', { event: 'state' }, ({ payload }) => {
-      if (payload && typeof payload.type === 'string') setDisplayState(payload as DisplayState);
-    }).subscribe(status => {
-      setConnected(status === 'SUBSCRIBED');
-      // Ask the operator for what is live right now
-      if (status === 'SUBSCRIBED') rt.send({ type: 'broadcast', event: 'hello', payload: {} });
-    });
-    return () => { supabase.removeChannel(rt); };
+    let live = true;
+    let leave = () => {};
+    void db().then(sb => {
+      if (!live) return;
+      const rt = sb.channel(roomChannelName(room), { config: { broadcast: { self: false } } });
+      rt.on('broadcast', { event: 'state' }, ({ payload }) => {
+        if (payload && typeof payload.type === 'string') setDisplayState(payload as DisplayState);
+      }).subscribe(status => {
+        setConnected(status === 'SUBSCRIBED');
+        // Ask the operator for what is live right now
+        if (status === 'SUBSCRIBED') rt.send({ type: 'broadcast', event: 'hello', payload: {} });
+      });
+      leave = () => { void sb.removeChannel(rt); };
+    }).catch(() => {});
+    return () => { live = false; leave(); };
   }, [room]);
 
   return { displayState, connected };
