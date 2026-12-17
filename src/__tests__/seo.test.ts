@@ -123,6 +123,9 @@ describe('every public page tells search engines what it is', () => {
     const { m, html } = await page('/');
     expect(html).toContain('<title>CelestialWorship: CCC Hymnal, Bible, Order of Service and devotion</title>');
     expect(m!.description).toContain('457');
+    expect(m!.reading).toBe(true);
+    expect(html).toContain('Welcome to CelestialWorship');
+    expect(html).not.toContain('id="splash"');
     expect(html).toContain('href="/hymns/1"');
     expect(head(html)).toContain(`<link rel="canonical" href="${ORIGIN}/" />`);
   });

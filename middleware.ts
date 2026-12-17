@@ -167,9 +167,21 @@ export async function metaFor(url: URL): Promise<Meta | null> {
   if (parts.length === 0) {
     const m: Meta = { title: 'CCC Hymnal, Bible, Order of Service and devotion', description: `Free app for the ${CHURCH}: all 457 CCC hymns in Yorùbá and English, the Bible in English, Yorùbá and French, the Order of Service, daily devotion and parishes worldwide. Works offline.`, kind: SITE };
     const hymns = (await hymnList(origin)).slice(0, 40);
-    const body = `<h1>${SITE}: ${esc(m.title)}</h1><p>${esc(m.description)}</p>`
-      + `<h2>Popular hymns</h2>${list(hymns.map(h => { const n = hymnNames(h); return link(`/hymns/${h.number}`, `Hymn ${h.number}: ${n.yoruba}`); }))}<p>${link('/hymns', 'All 457 hymns')}</p>`;
-    return { ...m, jsonLd: [{ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE, url: `${origin}/` }], body };
+    // The greeting by the hour in Lagos, as most readers see it; the app puts each reader's own hour in place
+    const hour = Number(new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Africa/Lagos' }).format(new Date()));
+    const greeting = hour >= 5 && hour < 12 ? 'Good Morning' : hour >= 12 && hour < 17 ? 'Good Afternoon' : hour >= 17 && hour < 21 ? 'Good Evening' : 'Peace Be Unto You';
+    const pill = 'px-4 py-1.5 rounded-full text-sm font-semibold border';
+    // Phones only: a computer opens on the Studio, so it is hidden there (lg:hidden)
+    const body = `<div class="px-5 pt-6 pb-28 max-w-xl mx-auto space-y-12 lg:hidden">`
+      + `<header class="space-y-5"><div><p class="text-sm font-semibold tracking-wide" style="color:var(--color-accent-gold)">Halleluyah!</p>`
+      + `<h1 class="text-[2rem] leading-tight font-[Outfit] font-bold tracking-tight mt-1" style="color:var(--color-text-primary)">${greeting}</h1></div></header>`
+      + `<section class="rounded-3xl border p-5 space-y-4" style="background-color:var(--color-bg-card);border-color:var(--color-border)"><div>`
+      + `<h2 class="text-xl font-bold font-[Outfit]" style="color:var(--color-text-primary)">Welcome to CelestialWorship</h2>`
+      + `<p class="text-sm mt-1 leading-relaxed" style="color:var(--color-text-secondary)">Hymns, the Bible, the Order of Service and your devotion, together, and working offline.</p></div>`
+      + `<div class="flex flex-wrap gap-2"><span class="${pill}" style="background-color:var(--color-accent-brand);color:var(--color-text-on-accent);border-color:transparent">English</span><span class="${pill}" style="border-color:var(--color-border);color:var(--color-text-secondary)">Yorùbá</span><span class="${pill}" style="border-color:var(--color-border);color:var(--color-text-secondary)">Français</span></div>`
+      + `<a href="/welcome" class="btn-primary flex items-center justify-center gap-2 w-full py-3 rounded-2xl text-sm font-semibold">Set up the app</a></section>`
+      + `<section class="text-sm space-y-2" style="color:var(--color-text-secondary)"><p>${esc(m.description)}</p><h2 class="font-semibold" style="color:var(--color-text-primary)">Popular hymns</h2>${list(hymns.map(h => { const n = hymnNames(h); return link(`/hymns/${h.number}`, `Hymn ${h.number}: ${n.yoruba}`); }))}<p>${link('/hymns', 'All 457 hymns')}</p></section></div>`;
+    return { ...m, reading: true, screen: 'src/pages/Home.tsx', jsonLd: [{ '@context': 'https://schema.org', '@type': 'WebSite', name: SITE, url: `${origin}/` }], body };
   }
   if (parts.length === 1) {
     const m = STATIC[`/${parts[0]}`];

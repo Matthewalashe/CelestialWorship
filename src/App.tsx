@@ -31,8 +31,8 @@ function readingScreen<P extends object>(load: () => Promise<{ default: React.Co
 }
 
 // Lazy loading pages
-const Home = React.lazy(() => import('./pages/Home'));
-const Studio = React.lazy(() => import('./pages/Studio'));
+const Home = readingScreen(() => import('./pages/Home'));
+const Studio = readingScreen(() => import('./pages/Studio'));
 const Services = React.lazy(() => import('./pages/Services'));
 const ServiceDetail = readingScreen(() => import('./pages/ServiceDetail'));
 const Hymns = React.lazy(() => import('./pages/Hymns'));
@@ -200,7 +200,8 @@ function App() {
 export async function readyForPage(path: string): Promise<void> {
   const [section, id, extra] = path.split('/').filter(Boolean);
   const waits: Promise<unknown>[] = [];
-  if (section === 'hymns' && id) waits.push(HymnDetail.preload());
+  if (!section || section === 'today') waits.push(window.matchMedia('(min-width: 1024px)').matches && !section ? Studio.preload() : Home.preload());
+  else if (section === 'hymns' && id) waits.push(HymnDetail.preload());
   else if (section === 'bible' && id && extra) {
     waits.push(BibleChapter.preload());
     waits.push(import('./hooks/useBible').then(async ({ loadChapter, preferredBibleVersion }) => {
